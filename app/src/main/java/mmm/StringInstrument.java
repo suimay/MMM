@@ -26,7 +26,7 @@ public final class StringInstrument extends PlayableSurface {
     super(press,release);this.bass=bass;setLayout(new BorderLayout());
     getAccessibleContext().setAccessibleName(bass?"베이스 4줄 연주":"기타 6줄 연주");
     JPanel bar=new JPanel(new BorderLayout());bar.setOpaque(false);bar.setBorder(BorderFactory.createEmptyBorder(8,14,6,14));
-    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(Theme.INK);bar.add(title,BorderLayout.WEST);
+    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(bass?new Color(238,236,232):Theme.INK);bar.add(title,BorderLayout.WEST);
     JToggleButton chord=new JToggleButton("코드",true),note=new JToggleButton("노트");
     ButtonGroup modes=new ButtonGroup();modes.add(chord);modes.add(note);
     chord.setFocusable(false);note.setFocusable(false);
@@ -44,7 +44,7 @@ public final class StringInstrument extends PlayableSurface {
     int next=Math.max(bass?-24:-36,Math.min(bass?72:48,octave+12*Integer.signum(direction)));
     if(next!=octave){releaseAll();octave=next;updateRange();repaint();}requestFocusInWindow();
   }
-  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));range.setForeground(Theme.MUTED);lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
+  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));range.setForeground(bass?new Color(200,200,198):new Color(90,52,20));lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
   private int strings(){return bass?4:6;}
   private int boardTop(){return 92;}
   private int boardBottom(){return Math.max(boardTop()+65,getHeight()-18);}
@@ -89,31 +89,88 @@ public final class StringInstrument extends PlayableSurface {
     for(int i=0;i<SCALE.length;i++)if(column==SCALE[i] && row==strings()-1 && keyHeld(KEYS.charAt(i)))return true;
     return false;
   }
+  // Guitar: warm orange spruce top with a round sound hole. Bass: black body, no hole, two pickups.
+  private static final Color GUITAR_LIGHT=new Color(234,168,86), GUITAR_DARK=new Color(214,140,58),
+      GUITAR_LINE=new Color(120,70,24), HOLE=new Color(38,28,20), BRIDGE=new Color(43,32,24),
+      GUITAR_STRING=new Color(250,222,140), BASS_LIGHT=new Color(52,53,57), BASS_DARK=new Color(24,25,27),
+      BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13);
+  private Color text(){return bass?new Color(238,236,232):Theme.INK;}
+  private Color quiet(){return bass?new Color(170,170,168):GUITAR_LINE;}
+  private void body(Graphics2D g,int w,int h,int top,int bottom) {
+    Shape card=new RoundRectangle2D.Double(3,2,w-8,h-9,22,22);
+    for(int i=4;i>=1;i--){g.setColor(new Color(35,36,38,5+(4-i)*2));g.fill(new RoundRectangle2D.Double(3+1-i/2.0,2+i,w-8+i/2.0,h-9,22,22));}
+    g.setPaint(new GradientPaint(0,0,bass?BASS_LIGHT:GUITAR_LIGHT,0,h,bass?BASS_DARK:GUITAR_DARK));g.fill(card);
+    Shape old=g.getClip();g.clip(card);
+    int mid=(top+bottom)/2,span=bottom-top;
+    if(!bass) {
+      // Faint grain, then the rosette and sound hole sitting under the strings.
+      g.setStroke(new BasicStroke(1f));
+      for(int y=8;y<h;y+=7){g.setColor(new Color(255,236,200,y%21==1?22:12));g.drawLine(0,y,w,y+3);}
+      // Kept between the chord names above and the key letters below so no label is covered.
+      int r=Math.max(20,Math.min((int)(span*.40),Math.min(mid-104,bottom-22-mid))),cx=(int)(w*.64);
+      g.setColor(new Color(90,52,20,70));g.fill(new Ellipse2D.Double(cx-r-9,mid-r-9,2*r+18,2*r+18));
+      g.setColor(GUITAR_LIGHT);g.fill(new Ellipse2D.Double(cx-r-6,mid-r-6,2*r+12,2*r+12));
+      g.setColor(HOLE);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(cx-r-5,mid-r-5,2*r+10,2*r+10));
+      g.setPaint(new RadialGradientPaint(new Point2D.Double(cx,mid),r,new float[]{0f,1f},new Color[]{new Color(14,10,8),HOLE}));
+      g.fill(new Ellipse2D.Double(cx-r,mid-r,2*r,2*r));
+    } else {
+      // Cream pickguard with two pickups and pole pieces: the bass's answer to a sound hole.
+      int gx=(int)(w*.50),gr=w-72,gt=top+4,gb=bottom-18;
+      Path2D guard=new Path2D.Double();
+      guard.moveTo(gx+30,gt);guard.lineTo(gr-20,gt);guard.quadTo(gr,gt,gr,gt+20);
+      guard.lineTo(gr,gb-20);guard.quadTo(gr,gb,gr-20,gb);guard.lineTo(gx+60,gb);
+      guard.curveTo(gx+10,gb,gx-10,mid+30,gx+6,mid);guard.curveTo(gx-6,gt+30,gx,gt,gx+30,gt);guard.closePath();
+      g.setColor(new Color(0,0,0,110));g.fill(AffineTransform.getTranslateInstance(2,3).createTransformedShape(guard));
+      g.setColor(new Color(236,232,224));g.fill(guard);
+      g.setColor(new Color(190,186,178));g.setStroke(new BasicStroke(1.5f));g.draw(guard);
+      for(double at:new double[]{.62,.78}) {
+        int px=(int)(w*at),pw=30,ph=Math.max(24,gb-gt-26);
+        g.setColor(new Color(0,0,0,70));g.fillRoundRect(px-pw/2+1,mid-ph/2+2,pw,ph,12,12);
+        g.setColor(PICKUP);g.fillRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
+        for(int row=0;row<strings();row++){int y=rowY(row);g.setColor(new Color(170,170,168));g.fillOval(px-4,y-4,8,8);}
+      }
+    }
+    // Bridge where the strings end.
+    int bx=w-58;
+    g.setColor(bass?new Color(150,150,148):BRIDGE);
+    g.fillRoundRect(bx,top+6,22,Math.max(10,span-12),8,8);
+    if(!bass){g.setColor(new Color(245,240,228));g.fillRect(bx+6,top+10,3,Math.max(6,span-20));}
+    g.setClip(old);
+  }
   @Override protected void paintComponent(Graphics raw) {
     super.paintComponent(raw);Graphics2D g=Theme.graphics(raw);
     int w=getWidth(),h=getHeight(),top=boardTop(),bottom=boardBottom();
-    Theme.surface(g,3,2,w-8,h-9,22,false,false);
+    body(g,w,h,top,bottom);
     int count=chords?8:13,left=42,width=Math.max(1,w-66);
     for(int column=0;column<count;column++) {
       int x=left+column*width/count,end=left+(column+1)*width/count,cx=(x+end)/2;
       boolean active=false;for(int row=0;row<strings();row++)active|=activeCell(row,column);
-      if(chords)Theme.surface(g,x+3,57,Math.max(1,end-x-7),bottom-54,12,active,false);
-      else {
-        g.setColor(column==0?Theme.MUTED:Theme.LINE);g.setStroke(new BasicStroke(column==0?3:1));
+      if(chords) {
+        Shape strip=new RoundRectangle2D.Double(x+3,57,Math.max(1,end-x-7),bottom-54,12,12);
+        g.setColor(active?new Color(Theme.ACCENT_LIGHT.getRed(),Theme.ACCENT_LIGHT.getGreen(),Theme.ACCENT_LIGHT.getBlue(),bass?120:150)
+            :new Color(255,255,255,bass?10:26));
+        g.fill(strip);
+        g.setStroke(new BasicStroke(active?2f:1f));
+        g.setColor(active?Theme.ACCENT_LIGHT:new Color(255,255,255,bass?30:60));g.draw(strip);
+      } else {
+        g.setColor(column==0?(bass?new Color(225,225,222):new Color(250,240,220)):new Color(quiet().getRed(),quiet().getGreen(),quiet().getBlue(),bass?120:150));
+        g.setStroke(new BasicStroke(column==0?4:1.5f));
         g.drawLine(x,top,x,bottom);
-        if(Set.of(3,5,7,9,12).contains(column)){g.setColor(Theme.MUTED);g.fillOval(cx-3,(top+bottom)/2-3,6,6);}
+        if(Set.of(3,5,7,9,12).contains(column)){g.setColor(bass?new Color(230,230,228):new Color(250,240,220));g.fillOval(cx-4,(top+bottom)/2-4,8,8);}
       }
-      g.setColor(Theme.INK);g.setFont(Theme.font(chords?16:12,chords));
+      g.setColor(text());g.setFont(Theme.font(chords?16:12,chords));
       centered(g,chords?CHORDS[column]:Integer.toString(column),cx,78);
-      if(chords){g.setFont(Theme.font(10,false));g.setColor(Theme.MUTED);centered(g,String.valueOf(KEYS.charAt(column)),cx,bottom-4);}
+      if(chords){g.setFont(Theme.font(10,true));g.setColor(quiet());centered(g,String.valueOf(KEYS.charAt(column)),cx,bottom-4);}
     }
     for(int row=0;row<strings();row++) {
-      int y=rowY(row);float thickness=(bass?2f:1f)+row*.20f;
-      g.setStroke(new BasicStroke(thickness+1));g.setColor(Theme.HIGHLIGHT);g.drawLine(left,y+1,w-24,y+1);
-      g.setStroke(new BasicStroke(thickness));g.setColor(Theme.MUTED);g.drawLine(left,y,w-24,y);
-      g.setFont(Theme.font(11,false));g.drawString(Integer.toString(row+1),18,y+4);
+      int y=rowY(row);float thickness=(bass?2.2f:1f)+row*(bass?.45f:.25f);
+      g.setStroke(new BasicStroke(thickness+1));g.setColor(new Color(0,0,0,bass?120:70));g.drawLine(left,y+2,w-36,y+2);
+      g.setStroke(new BasicStroke(thickness));g.setColor(bass?BASS_STRING:GUITAR_STRING);g.drawLine(left,y,w-36,y);
+      g.setColor(bass?new Color(120,120,118):new Color(245,240,228));g.fillOval(w-51,y-3,6,6); // bridge pin
+      g.setColor(quiet());g.setFont(Theme.font(11,true));g.drawString(Integer.toString(row+1),18,y+4);
       for(int column=0;column<count;column++)if(activeCell(row,column)) {
         int cx=left+(2*column+1)*width/(2*count);
+        g.setColor(Theme.HIGHLIGHT);g.fillOval(cx-10,y-10,20,20);
         Theme.surface(g,cx-8,y-8,16,16,16,true,true);
         g.setColor(Theme.ORANGE);g.fillOval(cx-4,y-4,8,8);
       }
