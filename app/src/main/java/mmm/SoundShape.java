@@ -11,6 +11,51 @@ public final class SoundShape {
   private SoundShape() {}
   public static double thickness(int velocity) { return 8 + velocity * .19; }
 
+  /** A visual timbre family, not an audio spectrum or an emotion label. */
+  public enum Timbre { KEYS, BELL, BASS, GUITAR, DRUMS }
+  public static Timbre timbre(int program) {
+    if (program == Model.DRUMS) return Timbre.DRUMS;
+    if (program >= 32 && program <= 39) return Timbre.BASS;
+    if (program >= 24 && program <= 31) return Timbre.GUITAR;
+    if (program >= 8 && program <= 15) return Timbre.BELL;
+    return Timbre.KEYS;
+  }
+
+  private record Material(Color paper, Color shade, Color body, Color ribbon, Color light,
+                          Color edge, float bodyX, float ribbonX, float lightRadius) {}
+  private static Color rgb(int hex) { return new Color(hex); }
+  private static final Material OPAL = new Material(rgb(0xF4F8FF), rgb(0xB8BDE9),
+      rgb(0x79AFE9), rgb(0xDEA8E1), rgb(0xFFF9DA), rgb(0x667BB5), .20f, .78f, .64f);
+  private static final Material GLASS = new Material(rgb(0xF8F2FF), rgb(0xC3B9EE),
+      rgb(0xA0CBEF), rgb(0xB49BEF), rgb(0xFFF7EF), rgb(0x8175B5), .33f, .76f, .48f);
+  private static final Material VELVET = new Material(rgb(0xBFCFF5), rgb(0x42467F),
+      rgb(0x4866C0), rgb(0xBC8AE5), rgb(0xD7F0F0), rgb(0x414C83), .24f, .78f, .46f);
+  private static final Material AMBER = new Material(rgb(0xFFE7CE), rgb(0xE48A9B),
+      rgb(0xFF955E), rgb(0xCC86D4), rgb(0xFFF4BD), rgb(0xB2687A), .22f, .87f, .62f);
+  private static final Material CITRUS = new Material(rgb(0xFFF3C5), rgb(0xF0B0AB),
+      rgb(0xFF9955), rgb(0xF19BC9), rgb(0xFFFFE9), rgb(0xB47F64), .13f, .78f, .34f);
+  private static Material material(int program) {
+    return switch (timbre(program)) {
+      case KEYS -> OPAL; case BELL -> GLASS; case BASS -> VELVET;
+      case GUITAR -> AMBER; case DRUMS -> CITRUS;
+    };
+  }
+
+  private static Color alpha(Color c, int opacity) {
+    return new Color(c.getRed(), c.getGreen(), c.getBlue(), opacity);
+  }
+
+  /** Elliptical colour fields are clipped inside the unchanged time/pitch contour. */
+  private static void light(Graphics2D g, Rectangle2D b, Color colour,
+                            float x, float y, float radius, int opacity) {
+    AffineTransform space = new AffineTransform(b.getWidth(), 0, 0, b.getHeight(), b.getX(), b.getY());
+    Point2D center = new Point2D.Float(x, y);
+    g.setPaint(new RadialGradientPaint(center, radius, center, new float[]{0, .42f, 1},
+        new Color[]{alpha(colour, opacity), alpha(colour, (int)(opacity * .72)), alpha(colour, 0)},
+        MultipleGradientPaint.CycleMethod.NO_CYCLE, MultipleGradientPaint.ColorSpaceType.SRGB, space));
+    g.fill(b);
+  }
+
   /** Rounded asymmetric mass with a broad editable end, including very short notes. */
   public static Shape contour(double x,double y,double width,double halfHeight) {
     double w=Math.max(2,width), h=Math.max(1,halfHeight);
@@ -25,27 +70,45 @@ public final class SoundShape {
     p.closePath();return p;
   }
   public static void paint(Graphics2D raw,Shape shape,boolean selected,boolean sounding,boolean readonly) {
+    paint(raw, shape, selected, sounding, readonly, 0);
+  }
+  public static void paint(Graphics2D raw, Shape shape, boolean selected, boolean sounding,
+                           boolean readonly, int program) {
     Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
-    double h=Math.max(1,b.getHeight());
-    for(int i=4;i>=1;i--){
-      g.setColor(new Color(32,33,35,6));
-      g.fill(AffineTransform.getTranslateInstance(1,i*.65).createTransformedShape(shape));
+    if (b.isEmpty()) { g.dispose(); return; }
+    Material m=material(program);
+    // A small contact shadow, not a heavy bevel or a blurred editable boundary.
+    g.setColor(new Color(41,40,61,10));
+    g.fill(AffineTransform.getTranslateInstance(0,1.5).createTransformedShape(shape));
+    Shape clip=g.getClip();g.clip(shape);
+    g.setPaint(new GradientPaint((float)b.getMinX(),(float)b.getMinY(),m.paper(),
+        (float)b.getMaxX(),(float)b.getMaxY(),m.shade()));g.fill(b);
+    light(g,b,m.body(),m.bodyX(),.70f,.86f,215);
+    light(g,b,m.ribbon(),m.ribbonX(),.38f,.69f,195);
+    light(g,b,m.light(),.29f,.10f,m.lightRadius(),sounding?255:225);
+    light(g,b,Color.WHITE,.73f,.02f,.48f,sounding?205:110);
+    g.setClip(clip);
+    g.setStroke(new BasicStroke(.8f));g.setColor(alpha(m.edge(),125));g.draw(shape);
+    if(sounding){
+      g.setStroke(new BasicStroke(3.5f));g.setColor(new Color(255,255,255,180));g.draw(shape);
+      g.setStroke(new BasicStroke(1.4f));g.setColor(m.edge());g.draw(shape);
     }
-    // Selected = light teal, sounding = deep teal of the same point colour, idle = matte white.
-    Color top=selected?Theme.ACCENT_LIGHT:sounding?Theme.ACCENT_DEEP:Theme.HIGHLIGHT;
-    Color mid=selected?Theme.ACCENT:sounding?Theme.ACCENT_DEEP.darker():new Color(221,220,217);
-    Color bottom=selected?Theme.ACCENT_EDGE:sounding?Theme.ACCENT_INK:new Color(178,178,176);
-    g.setPaint(new LinearGradientPaint((float)b.getX(),(float)b.getY(),(float)b.getX(),(float)(b.getY()+h),
-        new float[]{0,.52f,1},new Color[]{top,mid,bottom}));g.fill(shape);
-    g.setStroke(new BasicStroke(selected?1.5f: .7f));
-    g.setColor(selected?Theme.ACCENT_DEEP:new Color(89,90,91,55));g.draw(shape);
-    if(sounding){g.setStroke(new BasicStroke(1.5f));g.setColor(Theme.ACCENT_INK);g.draw(shape);}
+    // A double outline remains readable on both pale keys and dark bass, even during playback.
+    if(selected){
+      g.setStroke(new BasicStroke(4f));g.setColor(new Color(255,255,255,240));g.draw(shape);
+      g.setStroke(new BasicStroke(1.7f));g.setColor(Theme.INK);g.draw(shape);
+    }
     g.dispose();
   }
   public static void paintLive(Graphics2D g,Shape shape) { paint(g,shape,false,true,false); }
+  public static void paintLive(Graphics2D g,Shape shape,int program) { paint(g,shape,false,true,false,program); }
 
   public static void miniature(
       Graphics2D g, java.util.List<NoteEvent> notes, double x, double y, double w, double h) {
+    miniature(g, notes, x, y, w, h, 0);
+  }
+  public static void miniature(
+      Graphics2D g, java.util.List<NoteEvent> notes, double x, double y, double w, double h, int program) {
     int[] range=pitchRange(notes);
     for (NoteEvent n : notes) {
       double cx = x + n.start() * w / Model.BAR,
@@ -56,7 +119,7 @@ public final class SoundShape {
               cy,
               n.duration() * w / Model.BAR,
               Math.min(h * .15, thickness(n.velocity()) * .32));
-      paint(g, s, false, false, false);
+      paint(g, s, false, false, false, program);
     }
   }
 
