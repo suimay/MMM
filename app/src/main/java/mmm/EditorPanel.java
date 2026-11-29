@@ -252,7 +252,7 @@ public final class EditorPanel extends JPanel {
     p.add(center);
     JPanel top = Theme.column();
     JPanel tools = new JPanel(new WrapLayout(8, 5));
-    JButton beforeAfter = Theme.button("편집 전 듣기", this::compare);
+    JButton beforeAfter = Theme.button("처음 소리와 비교", this::compare);
     beforeAfter.setToolTipText("편집하기 전의 원래 연주를 한 번 들어 보고 지금 소리와 비교해요");
     for (Component control : new Component[]{new JLabel("악기"), instrument, new JLabel("BPM"), bpm,
         newTake, undo, redo, beforeAfter}) tools.add(control);

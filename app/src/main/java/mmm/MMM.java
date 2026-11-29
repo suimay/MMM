@@ -430,7 +430,7 @@ public final class MMM extends JFrame {
           case "S05", "S08" -> current == null ? "한 주의 기록" : current.name();
           case "S06" -> "오늘의 한 마디";
           case "S07" -> "기록 감상";
-          case "S09" -> "함께 듣기";
+          case "S09" -> "파트별 음량";
           case "S10" -> "곡 관리";
           case "S11" -> "악보·출력";
           case "S12" -> "설정·계정";

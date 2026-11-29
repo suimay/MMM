@@ -183,9 +183,9 @@ public final class SharedWeekPanel extends JPanel {
         BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE),
         BorderFactory.createEmptyBorder(9, 0, 0, 0)));
     footer.add(new Transport(app, "이번 주 전체 듣기", this::playWholeWeek));
-    JButton mixer = Theme.button("함께 듣기", () -> app.showEnsemble(records, selectedDate));
-    mixer.setToolTipText("합주 화면에서 참여자별 음량과 음소거 조절");
-    JPanel mixerTools = Theme.row(Theme.muted("파트별 음량"), mixer);
+    JButton mixer = Theme.button("파트별 음량", () -> app.showEnsemble(records, selectedDate));
+    mixer.setToolTipText("참여자별 음량을 맞추고 소리를 끌 수 있는 합주 화면");
+    JPanel mixerTools = Theme.row(mixer);
     footer.add(mixerTools, BorderLayout.EAST);
     status.setBorder(BorderFactory.createEmptyBorder(2, 8, 0, 8));
     footer.add(status, BorderLayout.SOUTH);
