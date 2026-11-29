@@ -29,6 +29,7 @@ public final class InstrumentGuiTest {
     javax.imageio.ImageIO.write(image,"png",Path.of("build","evidence",name+"-surface.png").toFile());
   }
   public static void main(String[] args) throws Exception {
+    StringInstrument.chordGraceMs=0;
     try {
       Thread watchdog=new Thread(()->{try{Thread.sleep(90000);System.err.println("Instrument GUI timeout");System.exit(2);}catch(InterruptedException ignored){}});watchdog.setDaemon(true);watchdog.start();
       root=Files.createTempDirectory("mmm-instrument-gui-");Clock clock=Clock.fixed(DAY.atTime(12,0).atZone(ZoneId.of("Asia/Seoul")).toInstant(),ZoneId.of("Asia/Seoul"));

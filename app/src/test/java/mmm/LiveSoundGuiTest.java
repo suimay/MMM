@@ -59,6 +59,7 @@ public final class LiveSoundGuiTest {
     }finally{writer.dispose();}
   }
   public static void main(String[] args) throws Exception {
+    StringInstrument.chordGraceMs=0;
     try {
       Thread watchdog=new Thread(()->{try{Thread.sleep(90000);System.err.println("Live sound GUI timeout");System.exit(2);}catch(InterruptedException ignored){}});watchdog.setDaemon(true);watchdog.start();
       root=Files.createTempDirectory("mmm-live-sound-gui-");Clock clock=Clock.fixed(DAY.atTime(12,0).atZone(ZoneId.of("Asia/Seoul")).toInstant(),ZoneId.of("Asia/Seoul"));

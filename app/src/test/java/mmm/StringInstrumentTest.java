@@ -33,7 +33,7 @@ public final class StringInstrumentTest {
   /** Fretted positions drawn as finger dots, as "fret:row". */
   private static Set<String> marked(StringInstrument surface,boolean bass) {
     BufferedImage image=picture(surface);Set<String> result=new HashSet<>();
-    for(int fret=0;fret<=12;fret++)for(int row=0;row<(bass?4:6);row++) {
+    for(int fret=0;fret<=15;fret++)for(int row=0;row<(bass?4:6);row++) {
       Point point=surface.fretCenter(fret,row);
       if(image.getRGB(point.x,point.y)==Theme.ORANGE.getRGB())result.add(fret+":"+row);
     }
@@ -41,7 +41,7 @@ public final class StringInstrumentTest {
   }
 
   private static void run() throws Exception {
-    Theme.install();List<int[]> pressed=new ArrayList<>(),released=new ArrayList<>();
+    Theme.install();StringInstrument.chordGraceMs=0;List<int[]> pressed=new ArrayList<>(),released=new ArrayList<>();
     StringInstrument guitar=new StringInstrument(false,pressed::add,released::add);
     guitar.setSize(1200,420);guitar.doLayout();
     // 1–0 = C D E F G A B Bb F# C#; '-' minor, '=' seventh, both minor seventh.
@@ -108,10 +108,25 @@ public final class StringInstrumentTest {
     mouse(guitar,MouseEvent.MOUSE_PRESSED,lowA);guitar.releaseAll();check(marked(guitar,false).isEmpty(),"Focus and global release clear input feedback");
     key(guitar,'F',true);check(marked(guitar,false).equals(Set.of("3:3")),"Letter F (F3) shows on the D string, third fret");key(guitar,'F',false);
     guitar.shiftOctave(1);pressed.clear();mouse(guitar,MouseEvent.MOUSE_PRESSED,lowA);
-    check(pressed.get(0)[0]==57 && marked(guitar,false).equals(Set.of("5:5")),"Octave shift raises the clicked note and keeps its position");guitar.releaseAll();
+    check(pressed.get(0)[0]==45 && marked(guitar,false).equals(Set.of("5:5")),"A place on the neck keeps its real pitch after an octave shift");guitar.releaseAll();
+    key(guitar,'6',true);check(marked(guitar,false).equals(Set.of("12:0","14:1","14:2","14:3","12:4")),"An octave-up A chord is shown twelve frets higher, where it really sounds");key(guitar,'6',false);
+    guitar.shiftOctave(-1);
+    // "6 then -" inside the grace window still makes Am; a quick tap without modifier still sounds.
+    StringInstrument.chordGraceMs=180;pressed.clear();
+    guitar.keyDown('6');check(pressed.isEmpty(),"A bare number waits briefly for '-' or '='");
+    guitar.keyDown(KeyEvent.VK_MINUS);
+    check(pressed.size()==1 && Arrays.equals(pressed.get(0),new int[]{45,52,57,60,64}),"6 then '-' plays Am");
+    guitar.keyUp('6');guitar.keyUp(KeyEvent.VK_MINUS);pressed.clear();
+    guitar.keyDown('5');guitar.keyUp('5');
+    check(pressed.size()==1 && Arrays.equals(pressed.get(0),new int[]{43,47,50,55,59,67}),"A quick tap on 5 still plays G");
+    guitar.keyDown(KeyEvent.VK_EQUALS);pressed.clear();guitar.keyDown('5');
+    check(pressed.size()==1 && Arrays.stream(pressed.get(0)).anyMatch(p->p==65),"With '=' already held the chord starts at once (G7)");
+    guitar.releaseAll();StringInstrument.chordGraceMs=0;
     StringInstrument bass=new StringInstrument(true,notes->{},notes->{});bass.setSize(1200,420);bass.doLayout();key(bass,'8',true);
-    check(marked(bass,true).equals(Set.of("1:2")),"Bass Bb root is shown on the A string, first fret");bass.releaseAll();
-    check(Arrays.equals(bass.notesForKey('3'),new int[]{28}) && Arrays.equals(bass.notesForKey('A'),new int[]{36}),"Bass: 3 plays low E root, letter A plays C2");
+    check(marked(bass,true).equals(Set.of("6:3","8:2","8:1","7:0")),"Bass Bb chord: root E6, fifth A8, octave D8, tenth G7");bass.releaseAll();
+    check(Arrays.equals(bass.notesForKey('3'),new int[]{28,35,40,44}) && Arrays.equals(bass.notesForKey('A'),new int[]{36}),"Bass: 3 plays E-B-E-G#, letter A plays C2");
+    bass.keyDown(KeyEvent.VK_MINUS);check(Arrays.equals(bass.notesForKey('1'),new int[]{36,43,48,51}),"Bass Cm has its minor tenth (Eb), unlike C");bass.keyUp(KeyEvent.VK_MINUS);
+    check(Arrays.equals(bass.notesForKey('1'),new int[]{36,43,48,52}),"Bass C has its major tenth (E)");
     DrumKit drums=new DrumKit(pressed::add,released::add);drums.setSize(1200,420);pressed.clear();Point kick=drums.padCenter(36);
     drums.dispatchEvent(new MouseEvent(drums,MouseEvent.MOUSE_PRESSED,0,0,kick.x,kick.y,1,false,MouseEvent.BUTTON1));
     check(pressed.size()==1 && pressed.get(0)[0]==36,"Shared pointer handling preserves drum input");drums.releaseAll();

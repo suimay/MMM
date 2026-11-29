@@ -19,7 +19,7 @@ public final class StringInstrument extends PlayableSurface {
   /** Number keys 1–0 play the most common chords; '-' minor, '=' seventh, both minor seventh. */
   private static final String[] CHORDS={"C","D","E","F","G","A","B","Bb","F#","C#"};
   private static final int[] BASS_ROOTS={36,38,28,29,31,33,35,34,30,37};
-  private static final int FRETS=12;
+  private static final int FRETS=15;
   // Standard open and barre voicings, low E string first; -1 = string not played.
   private static final int[][] MAJOR={
       {-1,48,52,55,60,64},{-1,-1,50,57,62,66},{40,47,52,56,59,64},{41,48,53,57,60,65},{43,47,50,55,59,67},
@@ -64,7 +64,7 @@ public final class StringInstrument extends PlayableSurface {
     JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(text());bar.add(title,BorderLayout.WEST);
     lower=Theme.secondary("‹",()->shiftOctave(-1));higher=Theme.secondary("›",()->shiftOctave(1));
     lower.setFocusable(false);higher.setFocusable(false);lower.setToolTipText("한 옥타브 낮게");higher.setToolTipText("한 옥타브 높게");
-    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · - 마이너 · = 7th · - = 함께 m7");keys.setForeground(quiet());
+    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · 숫자 + - 마이너 · 숫자 + = 7th · 둘 다 m7");keys.setForeground(quiet());
     range.setForeground(quiet());
     JPanel controls=Theme.row(keys,lower,range,higher);controls.setOpaque(false);bar.add(controls,BorderLayout.EAST);add(bar,BorderLayout.NORTH);
     getInputMap().put(KeyStroke.getKeyStroke("LEFT"),"lower");getActionMap().put("lower",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(-1);}});
@@ -85,19 +85,28 @@ public final class StringInstrument extends PlayableSurface {
   public boolean minor(){return minorKeys>0;}
   private int[] chord(int index){return chord(index,quality());}
   private int[] chord(int index,int quality) {
-    if(bass)return new int[]{BASS_ROOTS[index]+octave};
+    if(bass)return Arrays.stream(bassShape(index,quality)).filter(p->p>=0).map(p->p+octave).toArray();
     return Arrays.stream(shapes(quality)[index]).filter(p->p>=0).map(p->p+octave).toArray();
   }
-  /** Where a chord is fretted: one position per sounding string. */
+  /**
+   * The way bassists play a chord, low string first (E A D G): root on the E string, the fifth two frets
+   * up on A, the octave (or flat seventh) on D and the tenth (major or minor third) on G.
+   * Every root sits on the E string (frets 0–10), so major and minor always sound different.
+   */
+  private static int[] bassShape(int index,int quality) {
+    int root=BASS_ROOTS[index];if(root<28)root+=12;while(root>38)root-=12;
+    boolean minor=quality==1||quality==3,seventh=quality>=2;
+    return new int[]{root,root+7,root+(seventh?10:12),root+(minor?15:16)};
+  }
+  private int[] lowFirst(int index,int quality){return bass?bassShape(index,quality):shapes(quality)[index];}
+  /** Where a chord is fretted for the pitches it actually sounds (octave shift included). */
   private List<Position> chordPositions(int index,int quality) {
-    List<Position> result=new ArrayList<>();
-    if(bass){Position root=fretFor(BASS_ROOTS[index]+octave);if(root!=null)result.add(root);return result;}
-    int[] shape=shapes(quality)[index];
-    for(int row=0;row<6;row++){int p=shape[5-row];if(p<0)continue;int fret=p-OPEN_GUITAR[row];
+    List<Position> result=new ArrayList<>();int[] shape=lowFirst(index,quality),open=open();int n=strings();
+    for(int row=0;row<n;row++){int p=shape[n-1-row];if(p<0)continue;int fret=p+octave-open[row];
       if(fret>=0&&fret<=FRETS)result.add(new Position(fret,row));}
     return result;
   }
-  private boolean muted(int index,int quality,int row){return !bass&&shapes(quality)[index][5-row]<0;}
+  private boolean muted(int index,int quality,int row){return lowFirst(index,quality)[strings()-1-row]<0;}
   /** Single note for a letter key, or -1. */
   private int letterPitch(int code) {
     if(code<'A'||code>'Z')return -1;
@@ -116,18 +125,37 @@ public final class StringInstrument extends PlayableSurface {
     int index=chordIndex(code);return index<0?new int[0]:chord(index);
   }
   @Override public boolean playsKey(int code){return minorKey(code)||seventhKey(code)||super.playsKey(code);}
+  /**
+   * A number pressed without '-' or '=' waits this long so "6 then -" still makes Am.
+   * With a modifier already held the chord starts at once. Tests set 0 for immediate chords.
+   */
+  public static int chordGraceMs=180;
+  private final Map<Integer,javax.swing.Timer> pending=new HashMap<>();
+  private void startChord(int code) {
+    javax.swing.Timer timer=pending.remove(code);if(timer!=null)timer.stop();
+    if(keyHeld(code))return;
+    heldQuality.put(code,quality());super.keyDown(code);repaint();
+  }
+  private void flushPending(){for(Integer code:new ArrayList<>(pending.keySet()))startChord(code);}
   @Override public boolean keyDown(int code) {
-    if(minorKey(code)){if(!heldQuality.containsKey(code)){heldQuality.put(code,1);minorKeys++;repaint();}return true;}
-    if(seventhKey(code)){if(seventhKeys.add(code))repaint();return true;}
-    int index=chordIndex(code);if(index>=0&&!keyHeld(code))heldQuality.put(code,quality());
+    if(minorKey(code)){if(!heldQuality.containsKey(code)){heldQuality.put(code,1);minorKeys++;}flushPending();repaint();return true;}
+    if(seventhKey(code)){seventhKeys.add(code);flushPending();repaint();return true;}
+    int index=chordIndex(code);
+    if(index>=0) {
+      if(keyHeld(code)||pending.containsKey(code))return true;
+      if(quality()!=0||chordGraceMs<=0){startChord(code);return true;}
+      javax.swing.Timer timer=new javax.swing.Timer(chordGraceMs,e->startChord(code));timer.setRepeats(false);
+      pending.put(code,timer);timer.start();return true;
+    }
     return super.keyDown(code);
   }
   @Override public boolean keyUp(int code) {
     if(minorKey(code)){if(heldQuality.remove(code)!=null){minorKeys=Math.max(0,minorKeys-1);repaint();}return true;}
     if(seventhKey(code)){if(seventhKeys.remove(code))repaint();return true;}
+    if(pending.containsKey(code))startChord(code); // a quick tap still sounds
     heldQuality.remove(code);return super.keyUp(code);
   }
-  @Override public void releaseAll(){heldQuality.clear();minorKeys=0;seventhKeys.clear();super.releaseAll();}
+  @Override public void releaseAll(){for(javax.swing.Timer t:pending.values())t.stop();pending.clear();heldQuality.clear();minorKeys=0;seventhKeys.clear();super.releaseAll();}
 
   // ---- geometry shared by drawing and hit testing ---------------------------------------------
   private static final int LEFT=42, CHIP_TOP=50, CHIP_HEIGHT=40;
@@ -135,11 +163,11 @@ public final class StringInstrument extends PlayableSurface {
   private int boardTop(){return CHIP_TOP+CHIP_HEIGHT+18;}
   private int boardBottom(){return Math.max(boardTop()+70,getHeight()-30);}
   private int nutX(){return LEFT+30;}
-  private int neckEnd(){return Math.max(nutX()+200,(int)(getWidth()*.74));}
+  private int neckEnd(){return Math.max(nutX()+200,(int)(getWidth()*.78));}
   /** Fret wire x for frets 1–12; spacing shrinks toward the body like a real neck. */
   private double fretX(int fret) {
     if(fret<=0)return nutX();
-    double ratio=(1-Math.pow(2,-fret/12.0))/.5;
+    double ratio=(1-Math.pow(2,-fret/12.0))/(1-Math.pow(2,-FRETS/12.0));
     return nutX()+(neckEnd()-nutX())*ratio;
   }
   private int rowY(int row){return boardTop()+14+row*Math.max(1,boardBottom()-boardTop()-28)/Math.max(1,strings()-1);}
@@ -172,7 +200,7 @@ public final class StringInstrument extends PlayableSurface {
   @Override protected int[] notesAt(Point point) {
     Position position=positionAt(point);if(position==null)return new int[0];
     if(position.row<0)return chord(position.column);
-    return new int[]{open()[position.row]+position.column+octave};
+    return new int[]{open()[position.row]+position.column}; // a place on the neck always sounds its real pitch
   }
 
   // ---- what is currently fretted --------------------------------------------------------------
@@ -193,18 +221,17 @@ public final class StringInstrument extends PlayableSurface {
     for(int column=0;column<CHORDS.length;column++){int code=heldChord(column);
       if(code>=0)result.addAll(chordPositions(column,heldQuality.getOrDefault(code,0)));}
     for(int code:new int[]{'A','S','D','F','G','H','J','K','W','E','T','Y','U'})
-      if(keyHeld(code)){Position at=fretFor(letterPitch(code)-octave);if(at!=null)result.add(at);}
+      if(keyHeld(code)){Position at=fretFor(letterPitch(code));if(at!=null)result.add(at);}
     return result;
   }
   /** Rows not played by a held guitar chord, to mark with ×. */
   private Set<Integer> mutedRows() {
     Set<Integer> rows=new HashSet<>();
-    if(bass)return rows;
     Position pointer=positionAt(pressedPoint());
     for(int column=0;column<CHORDS.length;column++){
       int code=heldChord(column);boolean byPointer=pointer!=null&&pointer.row<0&&pointer.column==column;
       if(code<0&&!byPointer)continue;int quality=code>=0?heldQuality.getOrDefault(code,0):quality();
-      for(int row=0;row<6;row++)if(muted(column,quality,row))rows.add(row);
+      for(int row=0;row<strings();row++)if(muted(column,quality,row))rows.add(row);
     }
     return rows;
   }
@@ -255,7 +282,7 @@ public final class StringInstrument extends PlayableSurface {
     for(int fret=1;fret<=FRETS;fret++){int x=(int)Math.round(fretX(fret));
       g.setColor(new Color(0,0,0,90));g.fillRect(x+1,top-8,2,span+16);g.setColor(FRET);g.fillRect(x-1,top-8,2,span+16);}
     g.setColor(new Color(236,230,214));
-    for(int fret:new int[]{3,5,7,9}){double cx=(fretX(fret-1)+fretX(fret))/2;g.fill(new Ellipse2D.Double(cx-5,mid-5,10,10));}
+    for(int fret:new int[]{3,5,7,9,15}){double cx=(fretX(fret-1)+fretX(fret))/2;g.fill(new Ellipse2D.Double(cx-5,mid-5,10,10));}
     double twelve=(fretX(11)+fretX(12))/2;
     g.fill(new Ellipse2D.Double(twelve-5,(top+mid)/2-5,10,10));g.fill(new Ellipse2D.Double(twelve-5,(mid+bottom)/2-5,10,10));
     g.setClip(old);
@@ -301,7 +328,7 @@ public final class StringInstrument extends PlayableSurface {
       g.setColor(Theme.ORANGE);g.fillOval(c.x-4,c.y-4,8,8);}
     // Fret numbers under the neck.
     g.setFont(Theme.font(10,true));g.setColor(quiet());
-    for(int fret:new int[]{1,3,5,7,9,12})centered(g,Integer.toString(fret),(int)((fretX(fret-1)+fretX(fret))/2),bottom+20);
+    for(int fret:new int[]{1,3,5,7,9,12,15})centered(g,Integer.toString(fret),(int)((fretX(fret-1)+fretX(fret))/2),bottom+20);
     if(hasFocus())Theme.focus(g,w,h,20);g.dispose();
   }
 }
