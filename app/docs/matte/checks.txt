@@ -1,0 +1,17 @@
+PASS: 39 model, persistence, authorization, date and MIDI checks
+PASS: 26 sample preservation, management, invitation, export, score checks
+PASS: 8 semantic sound geometry and read-only checks
+PASS: 28 attributed ensemble routing and local image asset checks
+PASS: 53 v0.2 model, MIDI, notation and migration checks
+PASS: 28 HTTP JSON and credential boundary checks
+PASS: 33 piano hit area, chromatic input, ownership and scale checks
+PASS: 11 full MIDI range, local save, rendering and score checks
+PASS: 16 instrument identity, MIDI percussion, mixing and legacy checks
+PASS: 81 chord strings, input-local feedback, drag and shared ownership checks
+PASS: 206 emotion provenance, filtering, MIDI and malformed-data checks
+PASS: 73 real Swing workflow checks
+PASS: 62 v0.2 real Swing editor and navigation checks
+PASS: 15 development preview reload, persistence and draft checks
+PASS: 31 instrument surface, chord, drum input, save and layout checks
+PASS: 37 live duration, glow, held chords, history, storage, MIDI and layout checks
+PASS: 24 emotion GUI and editor integration checks

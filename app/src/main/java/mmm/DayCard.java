@@ -74,10 +74,8 @@ public final class DayCard extends JPanel {
   protected void paintComponent(Graphics raw) {
     Graphics2D g = (Graphics2D) raw.create();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setColor(today || active ? Theme.WASH : Theme.SURFACE);
-    g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-    g.setColor(today || active ? Theme.ORANGE : Theme.LINE);
-    g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+    Theme.surface(g,3,2,getWidth()-8,getHeight()-9,20,active,false);
+    if(today || active){g.setColor(Theme.INK);g.fillRoundRect(16,3,getWidth()-32,3,3,3);}
     g.dispose();
     super.paintComponent(raw);
   }

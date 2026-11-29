@@ -9,7 +9,8 @@ public final class Transport extends JPanel {
   private boolean refreshing;
 
   public Transport(MMM app, String label, Runnable play) {
-    super(new FlowLayout(FlowLayout.LEFT, 6, 10));
+    super(new WrapLayout(5, 8));
+    setOpaque(false);
     JButton start = Theme.dark("▶ " + label, play),
         pause = Theme.button("일시정지", app.midi::pauseResume),
         stop = Theme.button("정지", app::stopSound);
@@ -17,11 +18,11 @@ public final class Transport extends JPanel {
     loop.addActionListener(e -> app.midi.loop(loop.isSelected()));
     app.midi.loop(false);
     JSlider scrub = new JSlider(0, 1000, 0);
-    scrub.setPreferredSize(new Dimension(130, 26));
+    scrub.setPreferredSize(new Dimension(100, 26));
     Theme.slider(scrub);
     scrub.setToolTipText("재생 위치 이동");
     JLabel status = Theme.muted("정지 · 1마디 1박");
-    status.setPreferredSize(new Dimension(140, 25));
+    status.setPreferredSize(new Dimension(112, 25));
     scrub.addChangeListener(
         e -> {
           if (!refreshing) app.midi.seek(app.midi.length() * scrub.getValue() / 1000);

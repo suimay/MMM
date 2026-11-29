@@ -61,7 +61,7 @@ public final class MMM extends JFrame {
     this.week = Model.monday(service.today());
     setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
     setMinimumSize(new Dimension(1000, 720));
-    setSize(1180, 850);
+    setSize(1280, 880);
     setLocationRelativeTo(null);
     JPanel shell = new JPanel(new BorderLayout());
     JPanel nav = new JPanel(new BorderLayout());
@@ -90,6 +90,8 @@ public final class MMM extends JFrame {
     banner.setBorder(new EmptyBorder(7, 24, 7, 24));
     banner.setForeground(Theme.MUTED);
     shell.add(banner, BorderLayout.SOUTH);
+    Theme.prepare(shell);
+    shell.setOpaque(true);
     setContentPane(shell);
     glass = new JPanel(new GridBagLayout());
     glass.setOpaque(false);
@@ -375,6 +377,7 @@ public final class MMM extends JFrame {
       editor.dispose();
       editor = null;
     }
+    Theme.prepare(panel);
     screen = id;
     breadcrumb.setText(
         switch (id) {

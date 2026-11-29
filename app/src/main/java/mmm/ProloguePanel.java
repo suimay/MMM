@@ -9,10 +9,9 @@ import java.util.List;
 import javax.swing.*;
 import mmm.Model.*;
 
-/** Legacy S01 renderer: letter height maps to pitch, width to note duration.
- * The m glyph, green palette and layout are not redesign constraints; see docs/DESIGN.md. */
+/** Three tactile sound objects teach the same pitch and duration mapping as the editor. */
 public final class ProloguePanel extends JPanel {
-  private static final Color GREEN = new Color(38, 65, 55);
+
   private final MMM app;
   private final int[] pitches = {60, 64, 67}, lengths = {480, 480, 480};
   private int selected;
@@ -32,7 +31,7 @@ public final class ProloguePanel extends JPanel {
     title.add(Theme.muted("mmm / 소리로 읽는 나의 하루"));
     title.add(Box.createVerticalStrut(4));
     title.add(Theme.label("소리로 남기는, 나의 하루.", 24));
-    title.add(Theme.muted("글자 하나도 소리가 됩니다. 세 개의 m을 눌러 나만의 시작을 만들어 보세요."));
+    title.add(Theme.muted("세 개의 소리를 눌러 듣고, 높이와 길이를 바꿔 나만의 시작을 만들어 보세요."));
     add(title, BorderLayout.NORTH);
     JPanel body = new JPanel(new BorderLayout(8, 8));
     body.add(logo);
@@ -45,11 +44,11 @@ public final class ProloguePanel extends JPanel {
             Theme.dark("세 음 이어 듣기", this::playSequence)),
         BorderLayout.NORTH);
     JPanel sliders = new JPanel(new GridLayout(1, 2, 26, 0));
-    sliders.add(sliderGroup("글자 높이 ↔ 음높이", pitch, new JLabel("낮게                        높게")));
-    sliders.add(sliderGroup("글자 너비 ↔ 음의 길이", duration, lengthLabel));
+    sliders.add(sliderGroup("위아래 위치 ↔ 음높이", pitch, new JLabel("낮게                        높게")));
+    sliders.add(sliderGroup("덩어리 너비 ↔ 음의 길이", duration, lengthLabel));
     editor.add(sliders);
     lower.add(editor);
-    lower.add(Theme.muted("높은 m은 높은 음, 넓은 m은 긴 음 · 소리 덩어리에도 같은 원리가 이어져요."));
+    lower.add(Theme.muted("위에 있을수록 높은 음, 길수록 오래 들려요 · 오늘의 한 마디도 이렇게 만듭니다."));
     for (Component c : lower.getComponents())
       if (c instanceof JComponent j) j.setAlignmentX(Component.LEFT_ALIGNMENT);
     body.add(lower, BorderLayout.SOUTH);
@@ -160,7 +159,7 @@ public final class ProloguePanel extends JPanel {
       setPreferredSize(new Dimension(750, 235));
       setMinimumSize(new Dimension(500, 170));
       setFocusable(true);
-      getAccessibleContext().setAccessibleName("세 개의 m · 클릭 또는 방향키로 선택하고 Enter로 듣기");
+      getAccessibleContext().setAccessibleName("세 개의 소리 · 클릭 또는 방향키로 선택하고 Enter로 듣기");
       addMouseListener(
           new MouseAdapter() {
             public void mousePressed(MouseEvent e) {
@@ -176,7 +175,7 @@ public final class ProloguePanel extends JPanel {
           new MouseMotionAdapter() {
             public void mouseMoved(MouseEvent e) {
               setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-              setToolTipText("m을 눌러 듣고 아래 슬라이더로 높이와 너비를 바꿔 보세요.");
+              setToolTipText("소리를 눌러 듣고 아래 슬라이더로 높이와 길이를 바꿔 보세요.");
             }
           });
       for (String key : new String[] {"LEFT", "RIGHT", "ENTER"}) {
@@ -197,35 +196,26 @@ public final class ProloguePanel extends JPanel {
       super.paintComponent(raw);
       Graphics2D g = (Graphics2D) raw.create();
       g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      Font font = new Font("Helvetica Neue", Font.BOLD, 150);
-      Shape glyph = font.createGlyphVector(g.getFontRenderContext(), "m").getOutline();
-      Rectangle2D box = glyph.getBounds2D();
-      double cell = Math.min(240, getWidth() / 3.0),
-          left = (getWidth() - cell * 3) / 2,
-          baseline =
-              Math.min(
-                  getHeight() - 46, (getHeight() + Math.min(170, getHeight() - 65)) / 2.0 - 10);
+      double cell = Math.min(240, getWidth()/3.0), left=(getWidth()-cell*3)/2;
+      double baseline=getHeight()-60;
+      g.setColor(Theme.LINE);
+      for(int row=1;row<4;row++)g.drawLine((int)left,30+row*Math.max(1,getHeight()-100)/4,(int)(left+cell*3),30+row*Math.max(1,getHeight()-100)/4);
       long pos = app.midi.position();
       int offset = 0;
       for (int i = 0; i < 3; i++) {
-        double w = cell * .90 * lengths[i] / 960.0,
-            h = Math.min(170, getHeight() - 65) * (.35 + (pitches[i] - 48) / 36.0 * .65);
-        AffineTransform t = new AffineTransform();
-        t.translate(left + (i + .5) * cell - w / 2, baseline - h);
-        t.scale(w / box.getWidth(), h / box.getHeight());
-        t.translate(-box.getX(), -box.getY());
-        boolean active =
-            pos >= 0
-                && (sequencePlaying ? pos >= offset && pos < offset + lengths[i] : i == selected);
-        g.setColor(active ? Theme.ORANGE : GREEN);
-        g.fill(t.createTransformedShape(glyph));
+        double w = Math.max(24,cell*.86*lengths[i]/960.0);
+        double y=baseline-25-(pitches[i]-48)/36.0*Math.max(20,getHeight()-145);
+        boolean active=pos>=0 && (sequencePlaying?pos>=offset && pos<offset+lengths[i]:i==selected);
+        SoundShape.paint(g,SoundShape.contour(left+(i+.5)*cell-w/2,y,w,27),i==selected,active,false);
+        g.setColor(Theme.MUTED);g.setFont(Theme.font(12,false));
+        g.drawString(NoteCanvas.noteName(pitches[i])+" · "+lengths[i]/480.0+"박",(int)(left+(i+.5)*cell-36),(int)baseline+1);
         if (i == selected) {
           g.setColor(hasFocus() ? Theme.ORANGE : Theme.LINE);
           g.fillRoundRect((int) (left + (i + .5) * cell - 36), (int) baseline + 14, 72, 3, 3, 3);
         }
         offset += lengths[i];
       }
-      g.setColor(GREEN);
+      g.setColor(Theme.INK);
       g.setFont(Theme.font(15, false));
       String text = "음 음 음  ·  하루 한 마디";
       g.drawString(

@@ -70,6 +70,10 @@ public final class EditorPanel extends JPanel {
   private final JLabel saveState = new JLabel();
   private final JLabel selectedInfo = new JLabel("선택한 소리");
   private JPanel inspectorCards;
+  private Runnable responsiveLayout = () -> {};
+  private boolean compactLayout;
+
+  @Override public void doLayout() { responsiveLayout.run(); super.doLayout(); }
   private JLabel lengthValue = new JLabel(),
       pitchValue = new JLabel(),
       velocityValue = new JLabel();
@@ -172,7 +176,7 @@ public final class EditorPanel extends JPanel {
               new JLabel(
                   value, ArtAssets.instrument(MMM.instrumentProgram(instrument,Math.max(0,i)), 24), JLabel.LEFT);
           label.setOpaque(true);
-          label.setBackground(selected ? Theme.WASH : Theme.SURFACE);
+          label.setBackground(selected ? Theme.WASH : Theme.PAPER);
           label.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
           return label;
         });
@@ -201,12 +205,12 @@ public final class EditorPanel extends JPanel {
         if (!wasUpdating) commitEdit();
       }
     });
-    JPanel p = new JPanel(new BorderLayout(18, 16));
-    p.setBorder(BorderFactory.createEmptyBorder(24, 30, 20, 30));
+    JPanel p = new JPanel(new BorderLayout(18, 12));
+    p.setBorder(BorderFactory.createEmptyBorder(20, 28, 18, 28));
     add(p);
     JPanel heading = new JPanel(new BorderLayout());
     JPanel titles = Theme.column();
-    titles.add(Theme.label("오늘은 어떤 소리였나요?", 26));
+    titles.add(Theme.label("오늘은 어떤 소리였나요?", 24));
     titles.add(Box.createVerticalStrut(4));
     titles.add(
         Theme.muted(
@@ -241,9 +245,9 @@ public final class EditorPanel extends JPanel {
     JPanel center = new JPanel(new BorderLayout(12, 12));
     p.add(center);
     JPanel top = Theme.column();
-    JPanel tools = new JPanel(new BorderLayout());
-    tools.add(Theme.row(new JLabel("악기"), instrument, new JLabel("BPM"), bpm), BorderLayout.WEST);
-    tools.add(Theme.row(newTake,performanceToggle,undo, redo, Theme.button("편집 전 듣기", this::compare)), BorderLayout.EAST);
+    JPanel tools = new JPanel(new WrapLayout(8, 5));
+    for (Component control : new Component[]{new JLabel("악기"), instrument, new JLabel("BPM"), bpm,
+        newTake, performanceToggle, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
     top.add(tools);
     JPanel options =
         Theme.row(
@@ -254,7 +258,7 @@ public final class EditorPanel extends JPanel {
     Theme.slider(inputVelocity);inputVelocity.setPreferredSize(new Dimension(100,24));
     inputVelocity.setToolTipText("연주 세기 · 키보드와 마우스는 누르는 압력을 측정하지 않습니다.");
     options.add(new JLabel("연주 세기"));options.add(inputVelocity);
-    JToggleButton disclose = new JToggleButton("연주 설정 ▾");
+    JToggleButton disclose = new JToggleButton("연주 설정 +");
     disclose.setFont(Theme.font(12, false));
     disclose.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
     disclose.setContentAreaFilled(false);
@@ -262,7 +266,7 @@ public final class EditorPanel extends JPanel {
     disclose.addActionListener(
         e -> {
           options.setVisible(disclose.isSelected());
-          disclose.setText(disclose.isSelected() ? "연주 설정 ▴" : "연주 설정 ▾");
+          disclose.setText(disclose.isSelected() ? "연주 설정 −" : "연주 설정 +");
           center.revalidate();
         });
     top.add(Theme.row(disclose, chordFinder,
@@ -311,23 +315,21 @@ public final class EditorPanel extends JPanel {
             });
     JPanel drawing = new JPanel(new BorderLayout(20, 0));
     JPanel canvasCard = Theme.card(new BorderLayout());
-    canvasCard.setBorder(BorderFactory.createEmptyBorder(4, 3, 4, 3));
+    canvasCard.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+    canvas.setOpaque(false);
     canvasCard.add(canvas);
     drawing.add(canvasCard);
-    inspectorCards = new JPanel(new CardLayout());
-    inspectorCards.setPreferredSize(new Dimension(236, 300));
-    inspectorCards.setBorder(
-        BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.LINE),
-            BorderFactory.createEmptyBorder(10, 20, 8, 0)));
+    inspectorCards = Theme.card(new CardLayout());
+    inspectorCards.setPreferredSize(new Dimension(250, 300));
+    inspectorCards.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
     JPanel empty = new JPanel(new GridBagLayout());
     empty.add(
         new JLabel(
-            "<html><div style='width:165px;color:#7e786c'>소리 하나를 선택해 보세요.<br><br>꼬리가 길수록"
+            "<html><div style='width:165px;color:#67686a'>소리 하나를 선택해 보세요.<br><br>덩어리가 길수록"
                 + " 오래,<br>덩어리가 두꺼울수록 세게,<br>위에 있을수록 높게 들려요.</div></html>"));
     inspectorCards.add(empty, "empty");
     JPanel inspector = new JPanel(new BorderLayout(0, 5));
-    selectedInfo.setFont(Theme.font(16, true));
+    selectedInfo.setFont(Theme.font(19, true));
     JButton expression = Theme.button("표현 ···", () -> {});
     expression.setFont(Theme.font(12, false));
     expression.setBorder(BorderFactory.createEmptyBorder(4, 3, 4, 0));
@@ -415,6 +417,18 @@ public final class EditorPanel extends JPanel {
         Theme.row(saveState, Theme.primary("하루 저장", () -> app.saveEditor(app::week))),
         BorderLayout.EAST);
     p.add(footer, BorderLayout.SOUTH);
+    // Preserve pitch-editing room when settings are expanded on a small laptop window.
+    responsiveLayout = () -> {
+        boolean compact=getHeight()<680;
+        if(compact==compactLayout)return;
+        compactLayout=compact;
+        p.setBorder(BorderFactory.createEmptyBorder(compact?12:20,28,compact?10:18,28));
+        ((BorderLayout)p.getLayout()).setVgap(compact?8:12);
+        ((BorderLayout)center.getLayout()).setVgap(compact?8:12);
+        int inset=compact?8:12;
+        canvasCard.setBorder(BorderFactory.createEmptyBorder(inset,inset,inset,inset));
+        piano.setPreferredSize(new Dimension(800,compact?88:112));
+    };
     ChangeListener changed =
         e -> {
           if (updating) return;
@@ -535,8 +549,8 @@ public final class EditorPanel extends JPanel {
   }
 
   private JPanel field(String name, JLabel value, JComponent control) {
-    JPanel panel = new JPanel(new BorderLayout(0, 3));
-    panel.setMaximumSize(new Dimension(300, 46));
+    JPanel panel = new JPanel(new BorderLayout(0, 8));
+    panel.setMaximumSize(new Dimension(300, 68));
     panel.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
     JPanel heading = new JPanel(new BorderLayout());
     JLabel caption=Theme.muted(name);if(name.equals("높낮이"))pitchCaption=caption;heading.add(caption);
