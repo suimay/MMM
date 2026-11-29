@@ -21,39 +21,15 @@ public final class SoundShape {
     return Timbre.KEYS;
   }
 
-  private record Material(Color paper, Color shade, Color body, Color ribbon, Color light,
-                          Color edge, float bodyX, float ribbonX, float lightRadius) {}
-  private static Color rgb(int hex) { return new Color(hex); }
-  private static final Material OPAL = new Material(rgb(0xF4F8FF), rgb(0xB8BDE9),
-      rgb(0x79AFE9), rgb(0xDEA8E1), rgb(0xFFF9DA), rgb(0x667BB5), .20f, .78f, .64f);
-  private static final Material GLASS = new Material(rgb(0xF8F2FF), rgb(0xC3B9EE),
-      rgb(0xA0CBEF), rgb(0xB49BEF), rgb(0xFFF7EF), rgb(0x8175B5), .33f, .76f, .48f);
-  private static final Material VELVET = new Material(rgb(0xBFCFF5), rgb(0x42467F),
-      rgb(0x4866C0), rgb(0xBC8AE5), rgb(0xD7F0F0), rgb(0x414C83), .24f, .78f, .32f);
-  private static final Material AMBER = new Material(rgb(0xFFE7CE), rgb(0xE48A9B),
-      rgb(0xFF955E), rgb(0xCC86D4), rgb(0xFFF4BD), rgb(0xB2687A), .22f, .87f, .62f);
-  private static final Material CITRUS = new Material(rgb(0xFFF8D4), rgb(0xEFD78C),
-      rgb(0xFFDA60), rgb(0xFFA786), rgb(0xFFFFED), rgb(0x9B884D), .18f, .82f, .24f);
-  private static Material material(int program) {
+  /** Flat swatches identify instruments; their interiors have no shading or texture. */
+  private static Color tone(int program) {
     return switch (timbre(program)) {
-      case KEYS -> OPAL; case BELL -> GLASS; case BASS -> VELVET;
-      case GUITAR -> AMBER; case DRUMS -> CITRUS;
+      case KEYS -> new Color(0x7479D4);
+      case BELL -> new Color(0xB09AC6);
+      case BASS -> new Color(0x8975B5);
+      case GUITAR -> new Color(0xDD8D7B);
+      case DRUMS -> new Color(0xDFC15A);
     };
-  }
-
-  private static Color alpha(Color c, int opacity) {
-    return new Color(c.getRed(), c.getGreen(), c.getBlue(), opacity);
-  }
-
-  /** Elliptical colour fields are clipped inside the unchanged time/pitch contour. */
-  private static void light(Graphics2D g, Rectangle2D b, Color colour,
-                            float x, float y, float radius, int opacity) {
-    AffineTransform space = new AffineTransform(b.getWidth(), 0, 0, b.getHeight(), b.getX(), b.getY());
-    Point2D center = new Point2D.Float(x, y);
-    g.setPaint(new RadialGradientPaint(center, radius, center, new float[]{0, .42f, 1},
-        new Color[]{alpha(colour, opacity), alpha(colour, (int)(opacity * .72)), alpha(colour, 0)},
-        MultipleGradientPaint.CycleMethod.NO_CYCLE, MultipleGradientPaint.ColorSpaceType.SRGB, space));
-    g.fill(b);
   }
 
   /** Rounded asymmetric mass with a broad editable end, including very short notes. */
@@ -76,28 +52,16 @@ public final class SoundShape {
                            boolean readonly, int program) {
     Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
     if (b.isEmpty()) { g.dispose(); return; }
-    Material m=material(program);
-    // A small contact shadow, not a heavy bevel or a blurred editable boundary.
-    g.setColor(new Color(41,40,61,10));
-    g.fill(AffineTransform.getTranslateInstance(0,1.5).createTransformedShape(shape));
-    Shape clip=g.getClip();g.clip(shape);
-    g.setPaint(new GradientPaint((float)b.getMinX(),(float)b.getMinY(),m.paper(),
-        (float)b.getMaxX(),(float)b.getMaxY(),m.shade()));g.fill(b);
-    boolean percussion=timbre(program)==Timbre.DRUMS;
-    light(g,b,m.body(),m.bodyX(),.70f,percussion?.62f:.86f,215);
-    light(g,b,m.ribbon(),m.ribbonX(),.38f,percussion?.42f:.69f,percussion?150:195);
-    light(g,b,m.light(),.29f,.10f,m.lightRadius(),sounding?255:225);
-    if(percussion) light(g,b,m.light(),.24f,.30f,.15f,sounding?255:230);
-    else light(g,b,Color.WHITE,.73f,.02f,.48f,sounding?205:110);
-    g.setClip(clip);
-    g.setStroke(new BasicStroke(.8f));g.setColor(alpha(m.edge(),125));g.draw(shape);
+    Color fill=tone(program);
+    if(sounding) fill=new Color((int)(fill.getRed()*.90),
+        (int)(fill.getGreen()*.90),(int)(fill.getBlue()*.90));
+    g.setColor(fill);g.fill(shape);
     if(sounding){
-      g.setStroke(new BasicStroke(3.5f));g.setColor(new Color(255,255,255,180));g.draw(shape);
-      g.setStroke(new BasicStroke(1.4f));g.setColor(m.edge());g.draw(shape);
+      g.setStroke(new BasicStroke(1.6f));g.setColor(Theme.ACCENT_INK);g.draw(shape);
     }
-    // A double outline remains readable on both pale keys and dark bass, even during playback.
+    // State outlines are flat; they do not simulate a bevel or a light source.
     if(selected){
-      g.setStroke(new BasicStroke(4f));g.setColor(new Color(255,255,255,240));g.draw(shape);
+      g.setStroke(new BasicStroke(4f));g.setColor(Theme.HIGHLIGHT);g.draw(shape);
       g.setStroke(new BasicStroke(1.7f));g.setColor(Theme.INK);g.draw(shape);
     }
     g.dispose();

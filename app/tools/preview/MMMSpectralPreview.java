@@ -15,10 +15,10 @@ public class MMMSpectralPreview {
         BufferedImage image=new BufferedImage(1280,1000,BufferedImage.TYPE_INT_RGB);
         Graphics2D g=Theme.graphics(image.createGraphics());
         g.setColor(new Color(247,247,245));g.fillRect(0,0,1280,1000);
-        g.setFont(Theme.font(34,true));g.setColor(Theme.INK);g.drawString("음마다 다른 빛과 질감",46,64);
-        g.setFont(Theme.font(15,false));g.setColor(Theme.MUTED);g.drawString("실제 Swing 렌더링 · 동일한 음 길이와 윤곽, 악기에 따라 달라지는 내부 색층",46,99);
+        g.setFont(Theme.font(34,true));g.setColor(Theme.INK);g.drawString("음마다 하나의 색",46,64);
+        g.setFont(Theme.font(15,false));g.setColor(Theme.MUTED);g.drawString("실제 Swing 렌더링 · 그라데이션 없이, 단색 면과 선택·재생 상태만 표시",46,99);
         String[] names={"PIANO  /  피아노","BASS  /  베이스","GUITAR  /  기타","DRUMS  /  드럼"};
-        String[] words={"오팔 · 푸른빛 · 라일락","벨벳 · 잉크 블루 · 보랏빛","살구 · 코랄 · 핑크 리본","버터 옐로 · 코랄 · 빛의 점"};
+        String[] words={"블루 바이올렛 · 단색","라일락 · 단색","코랄 · 단색","옐로 · 단색"};
         int[] programs={0,33,24,Model.DRUMS};
         for(int i=0;i<4;i++){
           int x=36+(i%2)*624,y=135+(i/2)*408;
