@@ -19,7 +19,7 @@ public final class MMMInstrumentPreview {
         BufferedImage image=new BufferedImage(1200,1100,BufferedImage.TYPE_INT_RGB);
         Graphics2D g=image.createGraphics();
         g.setColor(Theme.PAPER);g.fillRect(0,0,1200,1100);
-        g.setColor(Theme.INK);g.setFont(Theme.font(30,true));g.drawString("악기 화면도 단색으로",36,54);
+        g.setColor(Theme.INK);g.setFont(Theme.font(30,true));g.drawString("이전 악기 화면 복원",36,54);
         g.setFont(Theme.font(14,false));g.setColor(Theme.MUTED);
         g.drawString("실제 Swing 컴포넌트 렌더 · 악기 배치와 입력 영역 유지",36,84);
         JComponent[] instruments={new StringInstrument(false,n->{},n->{}),

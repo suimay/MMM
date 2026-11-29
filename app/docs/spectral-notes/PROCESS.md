@@ -1,6 +1,81 @@
 # MMM visual design iterations
 
-## Current direction: flat solid colours — 2026-11-30
+## Current direction: previous interface + soft solid note colours — 2026-11-30
+
+After comparing the gradient and fully flat versions, the user requested the previous interface
+back, with **only the note blobs** changed to gentle single colours inspired by the instruments.
+The earlier whole-interface flattening is no longer the current specification.
+
+### Current scope
+
+- Restore `Theme`, `VolumeKnob`, `StringInstrument`, `DrumKit` and `EmotionPalette` exactly to
+  the previously reviewed design at GitHub commit `3c74e988` (local mirror `34e1d07`). This
+  restores the backgrounds, buttons, tabs, sliders, knob, shared key surfaces and instrument art.
+- Keep the existing note contours and fill their interiors with one opaque colour per instrument.
+  There is no gradient, shine, texture or shadow inside the notes.
+- Keep the same interior colour during playback. Thin outlines distinguish overlapping notes;
+  selection and playback have separate visible outlines.
+- The only production-source difference from that previous interface is `SoundShape.java`.
+  Existing read-only instrument propagation remains in place for performance, editing and
+  saved-record miniatures.
+
+### Soft instrument palette
+
+| Instrument | Colour | Visual reference |
+| --- | --- | --- |
+| Piano / default | `#C5CDD6` | Pearl/silver grey, from the keyboard's neutral keys |
+| Bass | `#B4B3BE` | Charcoal body lightened to soft graphite |
+| Guitar | `#E4C49F` | Light maple/amber wood |
+| Drums | `#DBB2A9` | Muted coral, from the reddish drum shells |
+| Existing bell family | `#C6D5D0` | Pale silver-green metal |
+
+These are visual design choices inspired by the instrument artwork. They are not measured
+sound spectra, emotion labels or findings from the chord-tag literature. Instrument labels
+remain available; colour is not the sole identifier.
+
+### Current actual-component previews
+
+These are rendered by the actual Swing classes in fixed review layouts, not screenshots of
+the full running application. Earlier image files below remain archived for comparison.
+
+![Current soft instrument colours and states](iteration-04-soft-notes.png)
+
+![Restored editor controls with soft notes](editor-soft-notes-components.png)
+
+![Restored instrument components](instruments-restored-components.png)
+
+### Validation and commits
+
+- JDK 21 `sh app/build.sh`: **640 checks passed**. No new test was added for this palette edit.
+- The five restored UI files match the previous reviewed version byte for byte.
+- Server, shared models, workflow/build files, core MIDI, storage and input classes remain
+  byte-identical to the published baseline `90d736e` (local mirror `d2fc347`).
+- `git diff --check` passed. Visual review confirmed the four soft fills, selection/playback
+  outlines and restored button/knob styling. This is not an audible or remote-server rehearsal.
+- GitHub `6bbdc148`: restore the previous UI outside the note blobs.
+- GitHub `b8184ae8`: change only `SoundShape` to the soft material-inspired palette and keep
+  the same fill during playback.
+- This documentation commit records the scope, validation and reproducible preview images.
+
+### Reproduce these previews
+
+Run from the repository root with JDK 21 available:
+
+```sh
+sh app/build.sh
+mkdir -p /tmp/mmm-soft-notes-preview
+javac --release 21 -encoding UTF-8 -cp app/build/classes -d /tmp/mmm-soft-notes-preview app/tools/preview/MMMSpectralPreview.java app/tools/preview/MMMEditorPreview.java app/tools/preview/MMMInstrumentPreview.java
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-soft-notes-preview mmm.MMMSpectralPreview /tmp/mmm-soft-notes-preview/notes.png
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-soft-notes-preview mmm.MMMEditorPreview /tmp/mmm-soft-notes-preview/editor.png '이전 화면 + 옅은 단색 덩어리' 0
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-soft-notes-preview mmm.MMMInstrumentPreview /tmp/mmm-soft-notes-preview/instruments.png
+```
+
+---
+
+## Archived direction: fully flat interface (reverted) — 2026-11-30
+
+The following describes the previous whole-interface flattening at commit `93b480f8`, not the
+current design. Keep these records and images as review history.
 
 The user rejected the gradient version after seeing it in the application. The problem was the
 shaded, glossy treatment across the interface, not just the choice of hue. The current version
