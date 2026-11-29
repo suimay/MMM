@@ -10,4 +10,5 @@ if [ ! -x "$MMM_JAVA" ]; then MMM_JAVA=$(find "$PWD/tools" -path '*/Contents/Hom
 "$MMM_JAVA" -cp build/classes:build/test-classes mmm.InstrumentGuiTest
 "$MMM_JAVA" -cp build/classes:build/test-classes mmm.LiveSoundGuiTest
 "$MMM_JAVA" -cp build/classes:build/test-classes mmm.EmotionGuiTest
-exec "$MMM_JAVA" -cp build/classes:build/test-classes mmm.NavigationWeekGuiTest
+"$MMM_JAVA" -cp build/classes:build/test-classes mmm.NavigationWeekGuiTest
+exec "$MMM_JAVA" -cp build/classes:build/test-classes mmm.HelpGuideGuiTest
