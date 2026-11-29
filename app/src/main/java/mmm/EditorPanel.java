@@ -302,6 +302,20 @@ public final class EditorPanel extends JPanel {
       dirty = true;
     };
     canvas.setMinimumSize(new Dimension(450, 160));
+    canvas.markChanged = () -> {
+      int count = canvas.marked.size() + canvas.markedRests.size();
+      if (count > 0) status.setText(count + "개 선택됨 · Delete 또는 Backspace로 한 번에 지우기");
+    };
+    int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    canvas.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_A, menuMask), "mark-all");
+    canvas.getActionMap().put("mark-all", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) {
+        canvas.marked.clear(); canvas.marked.addAll(notes);
+        canvas.markedRests.clear(); canvas.markedRests.addAll(rests);
+        canvas.selected = -1; canvas.selectedRest = -1; select(-1);
+        canvas.markChanged.run(); canvas.repaint();
+      }
+    });
     canvas.getInputMap().put(KeyStroke.getKeyStroke("DELETE"), "delete-note");
     canvas.getInputMap().put(KeyStroke.getKeyStroke("BACK_SPACE"), "delete-note");
     canvas
@@ -929,6 +943,23 @@ public final class EditorPanel extends JPanel {
   }
 
   private void delete() {
+    if (!canvas.marked.isEmpty() || !canvas.markedRests.isEmpty()) {
+      int count = canvas.marked.size() + canvas.markedRests.size();
+      rememberBefore();
+      notes.removeIf(canvas.marked::contains);
+      rests.removeIf(canvas.markedRests::contains);
+      canvas.marked.clear();
+      canvas.markedRests.clear();
+      canvas.selected = -1;
+      canvas.selectedRest = -1;
+      resetCursor();
+      dirty = true;
+      select(-1);
+      commitEdit();
+      canvas.repaint();
+      status.setText(count + "개를 지웠어요. 실행 취소(Ctrl+Z)로 되돌릴 수 있어요.");
+      return;
+    }
     if (canvas.selectedRest >= 0 && canvas.selectedRest < rests.size()) {
       rememberBefore();
       rests.remove(canvas.selectedRest);
