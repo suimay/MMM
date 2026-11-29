@@ -153,7 +153,7 @@ public final class EmotionPalette extends JPanel {
       boolean selected = tag.equals(next);
       button.setSelected(selected);
       button.putClientProperty("mmm.primary", selected);
-      button.setForeground(selected ? Theme.HIGHLIGHT : Theme.INK);
+      button.setForeground(selected ? Theme.ACCENT_INK : Theme.INK);
     });
     candidateHeading.setText(next.isEmpty() ? "모든 코드 · 먼저 느낌을 골라도 좋아요"
         : catalog.tag(next).labelKo() + "에 연결된 코드");
