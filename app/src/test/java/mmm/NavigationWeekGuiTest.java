@@ -30,7 +30,7 @@ public final class NavigationWeekGuiTest {
     JTabbedPane tabs=find(app.getContentPane(),JTabbedPane.class);tabs.setSelectedIndex(1);
     @SuppressWarnings("unchecked") JList<Song> list=find((Container)tabs.getComponentAt(1),JList.class);
     for(int i=0;i<list.getModel().getSize();i++)if(list.getModel().getElementAt(i).id().equals("together"))list.setSelectedIndex(i);
-    button((Container)tabs.getComponentAt(1),"선택한 곡 열기").doClick();
+    list.getActionMap().get("open-song").actionPerformed(new java.awt.event.ActionEvent(list,0,"open-song"));
   }
   private static void back() throws Exception {click("‹ 뒤로가기");}
   private static JLabel logo() throws Exception {return (JLabel)get("logo");}
