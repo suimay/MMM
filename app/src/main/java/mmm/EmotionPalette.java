@@ -153,6 +153,8 @@ public final class EmotionPalette extends JPanel {
       public void actionPerformed(ActionEvent event) { stopPreview(); }
     });
     refreshCandidates();
+    Theme.prepare(this);
+    setOpaque(true);
   }
 
   private static JTextArea textArea() {
@@ -223,7 +225,7 @@ public final class EmotionPalette extends JPanel {
 
   private String evidenceHtml(EmotionCatalog.Chord chord) {
     StringBuilder out = new StringBuilder(
-        "<html><body style='margin:14px;color:#2e2d28'>"
+        "<html><body style='margin:14px;color:#2f3032'>"
             + "<h2>" + html(chord.symbol()) + " · 연구 근거</h2>"
             + "<p><b>문헌에 근거한 후보 · 앱 청취 검증 전</b></p>"
             + "<p>아래 수치는 원문의 화음별 연구 조건에 걸쳐 집계한 평균입니다. "

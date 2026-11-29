@@ -133,7 +133,8 @@ public final class RecordInspector extends JPanel implements Scrollable {
   public Dimension getPreferredSize() {
     return new Dimension(
         compact ? 286 : 780,
-        (compact ? 550 : 480) + (showNotes != null && showNotes.isSelected() ? 115 : 0));
+        Math.max(super.getPreferredSize().height,
+            (compact ? 550 : 480) + (showNotes != null && showNotes.isSelected() ? 115 : 0)));
   }
 
   public Dimension getPreferredScrollableViewportSize() {
