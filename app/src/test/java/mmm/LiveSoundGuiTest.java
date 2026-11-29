@@ -90,11 +90,11 @@ public final class LiveSoundGuiTest {
       check(off.contains(480L)&&off.contains(1200L),"MIDI note-off times match the visual and saved lengths");
       edt(()->{
         open(24);check(app.editor.liveView.isShowing() && app.editor.guitar.isShowing(),"Guitar surface and live drawing are visible together");
-        key(app.editor.guitar,'S',true);at(240);tick();check(app.editor.pendingNotes().size()==6,"All six held chord notes appear immediately");
+        key(app.editor.guitar,'5',true);at(240);tick();check(app.editor.pendingNotes().size()==6,"All six held chord notes appear immediately");
         long shortPixels=liveInk(picture(app.editor.liveView));at(720);tick();
         check(liveInk(picture(app.editor.liveView))>shortPixels,"Chord tails visibly grow in the performance-side drawing");
         capture("live-sound-guitar");ImageIO.write(picture(app.editor.liveView),"png",Path.of("build","evidence","live-sound-view.png").toFile());
-        key(app.editor.guitar,'S',false);check(app.editor.notes.size()==6 && app.editor.notes.stream().allMatch(n->n.start()==0&&n.duration()==720),"A held chord releases with six equal measured durations");
+        key(app.editor.guitar,'5',false);check(app.editor.notes.size()==6 && app.editor.notes.stream().allMatch(n->n.start()==0&&n.duration()==720),"A held chord releases with six equal measured durations");
         app.editor.undo();check(app.editor.notes.isEmpty(),"One undo removes the complete held chord");app.editor.redo();check(app.editor.notes.size()==6,"Chord redo restores all six notes");
         open(0);key(app.editor.piano,'A',true);at(240);key(app.editor.piano,'D',true);at(480);key(app.editor.piano,'A',false);
         check(app.editor.pendingNotes().size()==1 && app.editor.pendingNotes().get(0).pitch()==64,"Releasing one key leaves the other note growing");

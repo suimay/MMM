@@ -677,10 +677,10 @@ public final class EditorPanel extends JPanel {
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
     if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":program==24?"guitar":"drums");
     if(program==Model.DRUMS)status.setText("드럼을 클릭하거나 A S D F G H J K L · 단계 입력은 한 번에 1/4박");
-    else if(special)status.setText("코드 이름은 코드 연주 · 줄을 클릭하면 한 음 · A–K로 연주");
+    else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - 누른 채 숫자 = 마이너 (예: - + 6 = Am)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 코드/노트":program==24?"기타 · 6줄 · 코드/노트":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
   }

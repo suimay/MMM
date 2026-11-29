@@ -38,7 +38,7 @@ public final class InstrumentGuiTest {
       edt(()->{
         set("current",song);open(33,0);
         check(app.editor.bass.isShowing() && !app.editor.piano.isShowing(),"Bass selection shows four strings instead of piano");
-        key(app.editor.bass,KeyEvent.VK_A,true);key(app.editor.bass,KeyEvent.VK_A,false);
+        key(app.editor.bass,KeyEvent.VK_3,true);key(app.editor.bass,KeyEvent.VK_3,false);
         check(app.editor.snapshot().instrument()==33 && app.editor.notes.get(0).pitch()==28,"Bass chord strip records a low E bass note");
         javax.sound.midi.Synthesizer synth=(javax.sound.midi.Synthesizer)field(app.midi,"synth");
         check(synth.getChannels()[0].getProgram()==33,"Live synthesizer selects the fingered bass voice");
@@ -48,7 +48,7 @@ public final class InstrumentGuiTest {
         button(app.editor,"음 편집").doClick();check(app.editor.canvas.isShowing(),"Bass recording can be edited on the sound canvas");
         button(app.editor,"연주 화면").doClick();check(app.editor.bass.isShowing(),"Bass performance view returns");
         open(24,0);check(app.editor.guitar.isShowing(),"Guitar selection shows six-string body");
-        key(app.editor.guitar,KeyEvent.VK_A,true);key(app.editor.guitar,KeyEvent.VK_A,false);
+        key(app.editor.guitar,KeyEvent.VK_5,true);key(app.editor.guitar,KeyEvent.VK_5,false);
         check(app.editor.notes.size()==6 && app.editor.notes.stream().allMatch(n->n.start()==0&&n.duration()==480),"One guitar chord enters six simultaneous notes in one beat");
         app.editor.undo();check(app.editor.notes.isEmpty(),"One undo removes the whole chord");app.editor.redo();check(app.editor.notes.size()==6,"Redo restores the whole chord");
         capture("instrument-guitar");surfacePicture(app.editor.guitar,"instrument-guitar");
