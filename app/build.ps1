@@ -48,5 +48,6 @@ if ($GuiTests) {
     Invoke-Jdk 'java' @('-ea', '-cp', 'build/classes;build/test-classes', 'mmm.InstrumentGuiTest')
     Invoke-Jdk 'java' @('-ea', '-cp', 'build/classes;build/test-classes', 'mmm.LiveSoundGuiTest')
     Invoke-Jdk 'java' @('-ea', '-cp', 'build/classes;build/test-classes', 'mmm.EmotionGuiTest')
+    Invoke-Jdk 'java' @('-ea', '-cp', 'build/classes;build/test-classes', 'mmm.NavigationWeekGuiTest')
 }
 Write-Output "Built $buildRoot\MMM.jar (Java 21 target)."
