@@ -4,223 +4,307 @@ import java.awt.*;
 import java.awt.event.*;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
 import mmm.Model.*;
 
+/** Literature-backed candidates: choosing and auditioning never mutate the editor. */
 public final class EmotionPalette extends JPanel {
   public record Placement(int start, int duration) {
-    public Placement {
-      new NoteEvent(start, duration, 60, 72);
-    }
-  }
-
-  private record Filter(String id, String label) {
-    public String toString() {
-      return label;
-    }
+    public Placement { new NoteEvent(start, duration, 60, 72); }
   }
 
   private final EmotionCatalog catalog;
   private final MidiEngine midi;
   private final boolean previousLoop;
   private final BiConsumer<EmotionCatalog.Chord, Placement> insert;
-  private final JComboBox<Filter> filter = new JComboBox<>();
-  private final DefaultListModel<EmotionCatalog.Chord> choices = new DefaultListModel<>();
-  final JList<EmotionCatalog.Chord> chordList = new JList<>(choices);
+  private final Map<String, JToggleButton> tagButtons = new LinkedHashMap<>();
+  private final List<ChordCard> cards = new ArrayList<>();
+  private final CandidateGrid grid = new CandidateGrid();
+  private final JScrollPane candidatesScroll = new JScrollPane(grid);
+  private final JTabbedPane tabs = new JTabbedPane();
+  private List<EmotionCatalog.Chord> candidates = List.of();
+  private EmotionCatalog.Chord selectedChord;
+  private String playingId = "";
   final JSpinner startBeat = new JSpinner(new SpinnerNumberModel(1.0, 1.0, 4.75, 0.25));
   final JSpinner durationBeats = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 4.0, 0.25));
-  private final JLabel title = Theme.label("", 30);
-  private final JLabel tags = new JLabel();
-  private final JTextArea description = textArea();
+  private final JLabel selection = Theme.label("선택한 코드", 17);
+  private final JLabel candidateHeading = Theme.label("모든 코드", 18);
   private final JEditorPane evidence = new JEditorPane("text/html", "");
-  private final JLabel status = Theme.muted("화음을 선택한 뒤 들어보세요.");
-  private final JButton preview = Theme.primary("화음 듣기 · 4초", this::preview);
-  private final JButton add = Theme.primary("이 화음 넣기", this::insertSelected);
+  private final JLabel status = Theme.muted("느낌을 고르고 코드를 들어보세요.");
+  private final JButton add = Theme.primary("이 코드 넣기", this::insertSelected);
+  private final javax.swing.Timer playbackTimer;
 
-  public EmotionPalette(
-      EmotionCatalog catalog,
-      MidiEngine midi,
+  public EmotionPalette(EmotionCatalog catalog, MidiEngine midi,
       BiConsumer<EmotionCatalog.Chord, Placement> insert) {
-    super(new BorderLayout(14, 16));
+    super(new BorderLayout(12, 16));
     this.catalog = catalog;
     this.midi = midi;
     this.insert = insert;
     previousLoop = midi.looping();
-    setBorder(BorderFactory.createEmptyBorder(24, 26, 20, 26));
-    setPreferredSize(new Dimension(880, 650));
-    JPanel heading = Theme.column();
-    heading.add(Theme.label("어떤 분위기로 시작할까요?", 25));
-    heading.add(Box.createVerticalStrut(7));
-    heading.add(Theme.muted("태그는 소리의 분위기를 찾는 말입니다. 사람마다 다르게 들릴 수 있어요."));
-    heading.add(Theme.muted("문헌에서 가져온 후보예요. 앱 소리는 아직 청취 실험으로 검증하지 않았어요."));
+    playbackTimer = new javax.swing.Timer(100, event -> {
+      if (!midi.playing()) {
+        playingId = "";
+        refreshCards();
+        ((javax.swing.Timer) event.getSource()).stop();
+        status.setText("다 들었어요. 다른 코드와 비교하거나 선택한 코드를 넣어 보세요.");
+      }
+    });
+    setBorder(BorderFactory.createEmptyBorder(22, 26, 18, 26));
+    setPreferredSize(new Dimension(1040, 720));
+    JPanel heading = new JPanel(new BorderLayout(0, 12));
+    JPanel introduction = Theme.column();
+    introduction.add(Theme.label("어떤 느낌을 담을까요?", 27));
+    introduction.add(Box.createVerticalStrut(7));
+    introduction.add(Theme.muted("느낌을 고르고, 직접 들어본 뒤 소리로 더해 보세요."));
+    heading.add(introduction, BorderLayout.NORTH);
+    JPanel feelings = new JPanel(new WrapLayout(6, 2));
+    ButtonGroup group = new ButtonGroup();
+    addTag(feelings, group, "", "전체");
+    for (EmotionCatalog.Tag tag : catalog.tags())
+      if (tag.availability().equals("candidate")) addTag(feelings, group, tag.id(), tag.labelKo());
+    heading.add(feelings);
     add(heading, BorderLayout.NORTH);
 
-    filter.addItem(new Filter("", "모든 분위기"));
-    for (EmotionCatalog.Tag tag : catalog.tags())
-      if (tag.availability().equals("candidate"))
-        filter.addItem(new Filter(tag.id(), tag.labelKo()));
-    filter.setName("emotion-filter");
-    filter.getAccessibleContext().setAccessibleName("분위기 태그 선택");
-    JPanel browser = new JPanel(new BorderLayout(0, 10));
-    browser.setPreferredSize(new Dimension(220, 360));
-    browser.add(filter, BorderLayout.NORTH);
-    chordList.setName("emotion-chords");
-    chordList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    chordList.setFixedCellHeight(54);
-    chordList.setCellRenderer(
-        (list, value, index, selected, focus) -> {
-          JLabel label =
-              new JLabel(
-                  "<html><b>" + html(value.symbol()) + "</b> · "
-                      + html(value.displayName()) + "</html>");
-          label.setOpaque(true);
-          label.setBackground(selected ? Theme.WASH : Theme.SURFACE);
-          label.setForeground(Theme.INK);
-          label.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-          return label;
-        });
-    browser.add(new JScrollPane(chordList));
-    JPanel details = new JPanel(new BorderLayout());
-    JTabbedPane tabs = new JTabbedPane();
-    JPanel sound = Theme.card(new BorderLayout(0, 14));
-    JPanel labels = Theme.column();
-    labels.add(title);
-    labels.add(Box.createVerticalStrut(9));
-    tags.setFont(Theme.font(15, true));
-    tags.setForeground(Theme.ORANGE);
-    labels.add(tags);
-    sound.add(labels, BorderLayout.NORTH);
-    description.setBackground(Theme.SURFACE);
-    sound.add(new JScrollPane(description));
-    sound.add(Theme.row(preview, Theme.button("정지", this::stopPreview)), BorderLayout.SOUTH);
-    tabs.addTab("화음 고르기", sound);
+    JPanel browse = new JPanel(new BorderLayout(0, 10));
+    JPanel section = new JPanel(new BorderLayout(8, 0));
+    section.add(candidateHeading);
+    section.add(Theme.muted("피아노 · 4초 비교 듣기"), BorderLayout.EAST);
+    browse.add(section, BorderLayout.NORTH);
+    candidatesScroll.setBorder(null);
+    candidatesScroll.getVerticalScrollBar().setUnitIncrement(24);
+    browse.add(candidatesScroll);
+    JPanel explanation = Theme.column();
+    explanation.add(Theme.muted("문헌에서 연결한 후보예요. 나열 순서는 추천 순위가 아니에요."));
+    explanation.add(Theme.muted("느낌은 사람마다 달라요. 앱 소리의 청취 검증은 아직 진행 전이에요."));
+    browse.add(explanation, BorderLayout.SOUTH);
+    tabs.addTab("코드 고르기", browse);
     evidence.setEditable(false);
     evidence.setBackground(Theme.SURFACE);
     evidence.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true);
     evidence.setFont(Theme.font(13, false));
-    evidence.addHyperlinkListener(
-        event -> {
-          if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
-            stopPreview();
-            try {
-              if (!Desktop.isDesktopSupported()
-                  || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
-                throw new IllegalStateException("이 환경에서는 링크를 직접 열 수 없습니다.");
-              Desktop.getDesktop().browse(URI.create(event.getURL().toString()));
-            } catch (Exception ex) {
-              status.setText("논문 주소: " + event.getURL());
-            }
-          }
-        });
-    tabs.addTab("연구 근거", new JScrollPane(evidence));
-    details.add(tabs);
-    JPanel center = new JPanel(new BorderLayout(16, 0));
-    center.add(browser, BorderLayout.WEST);
-    center.add(details);
-    add(center);
+    evidence.addHyperlinkListener(event -> {
+      if (event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) return;
+      stopPreview();
+      try {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+          throw new IllegalStateException("이 환경에서는 링크를 직접 열 수 없습니다.");
+        Desktop.getDesktop().browse(URI.create(event.getURL().toString()));
+      } catch (Exception ex) { status.setText("논문 주소: " + event.getURL()); }
+    });
+    tabs.addTab("추천 근거", new JScrollPane(evidence));
+    tabs.addChangeListener(event -> stopPreview());
+    add(tabs);
 
-    JPanel footer = new JPanel(new BorderLayout(0, 8));
+    JPanel footer = new JPanel(new BorderLayout(0, 7));
     status.setName("emotion-status");
     footer.add(status, BorderLayout.NORTH);
+    JPanel placement = Theme.card(new WrapLayout(8, 2));
+    placement.setBorder(BorderFactory.createEmptyBorder(9, 10, 10, 10));
+    placement.add(selection);
+    startBeat.setName("chord-start-beat");
+    durationBeats.setName("chord-duration-beats");
+    startBeat.addChangeListener(event -> constrainDuration());
     if (insert != null) {
-      startBeat.setName("chord-start-beat");
-      durationBeats.setName("chord-duration-beats");
-      startBeat.addChangeListener(e -> constrainDuration());
-      footer.add(
-          Theme.row(
-              new JLabel("시작 박"), startBeat,
-              new JLabel("길이(박)"), durationBeats, add),
-          BorderLayout.CENTER);
-      footer.add(
-          Theme.muted("기존 음에 더합니다. 편집기의 악기·BPM으로 연주되며 실행 취소할 수 있어요."),
-          BorderLayout.SOUTH);
-    } else {
-      footer.add(
-          Theme.muted("오늘 편집 → 감정으로 화음 찾기에서 화음을 기록에 넣을 수 있어요."),
-          BorderLayout.SOUTH);
+      placement.add(new JLabel("시작 박")); placement.add(startBeat);
+      placement.add(new JLabel("길이(박)")); placement.add(durationBeats);
     }
+    placement.add(Theme.button("정지", this::stopPreview));
+    if (insert != null) placement.add(add);
+    footer.add(placement);
+    footer.add(Theme.muted(insert != null
+        ? "기존 소리에 더해져요. 편집기의 악기·BPM이 적용되며 실행 취소할 수 있어요."
+        : "오늘 편집 → 어떤 느낌을 담을까요?에서 선택한 코드를 기록에 넣을 수 있어요."), BorderLayout.SOUTH);
     add(footer, BorderLayout.SOUTH);
-    filter.addActionListener(e -> refreshCandidates());
-    chordList.addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
     getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
         .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "stop-preview");
     getActionMap().put("stop-preview", new AbstractAction() {
       public void actionPerformed(ActionEvent event) { stopPreview(); }
     });
-    refreshCandidates();
+    selectTag("");
     Theme.prepare(this);
     setOpaque(true);
   }
 
-  private static JTextArea textArea() {
-    JTextArea text = new JTextArea();
-    text.setEditable(false);
-    text.setLineWrap(true);
-    text.setWrapStyleWord(true);
-    text.setFont(Theme.font(14, false));
-    text.setMargin(new Insets(7, 10, 7, 10));
-    return text;
+  private void addTag(JPanel row, ButtonGroup group, String id, String label) {
+    JToggleButton button = new JToggleButton(label);
+    button.setName("emotion-tag-" + (id.isEmpty() ? "all" : id));
+    button.getAccessibleContext().setAccessibleName(label + " 코드 후보");
+    button.addActionListener(event -> selectTag(id));
+    group.add(button); row.add(button); tagButtons.put(id, button);
   }
+
+  public List<EmotionCatalog.Chord> candidates() { return candidates; }
+  public EmotionCatalog.Chord selectedChord() { return selectedChord; }
 
   public void selectTag(String id) {
-    for (int i = 0; i < filter.getItemCount(); i++)
-      if (filter.getItemAt(i).id().equals(id == null ? "" : id)) {
-        filter.setSelectedIndex(i);
-        return;
-      }
-    throw new IllegalArgumentException("선택할 수 없는 태그입니다: " + id);
+    String next = id == null ? "" : id;
+    if (!tagButtons.containsKey(next))
+      throw new IllegalArgumentException("선택할 수 없는 태그입니다: " + id);
+    stopPreview();
+    tagButtons.forEach((tag, button) -> {
+      boolean selected = tag.equals(next);
+      button.setSelected(selected);
+      button.putClientProperty("mmm.primary", selected);
+      button.setForeground(selected ? Theme.HIGHLIGHT : Theme.INK);
+    });
+    candidateHeading.setText(next.isEmpty() ? "모든 코드 · 먼저 느낌을 골라도 좋아요"
+        : catalog.tag(next).labelKo() + "에 연결된 코드");
+    String previous = selectedChord == null ? "" : selectedChord.id();
+    candidates = catalog.candidates(next);
+    cards.clear(); grid.removeAll();
+    for (EmotionCatalog.Chord chord : candidates) {
+      ChordCard card = new ChordCard(chord);
+      cards.add(card); grid.add(card);
+    }
+    selectedChord = candidates.stream().filter(chord -> chord.id().equals(previous))
+        .findFirst().orElse(candidates.isEmpty() ? null : candidates.getFirst());
+    tabs.setSelectedIndex(0);
+    showSelected();
+    Theme.prepare(grid);
+    grid.revalidate(); grid.repaint();
+    candidatesScroll.getViewport().setViewPosition(new Point(0, 0));
   }
 
-  private void refreshCandidates() {
+  public void selectChord(String id) {
+    EmotionCatalog.Chord chord = candidates.stream().filter(c -> c.id().equals(id))
+        .findFirst().orElseThrow(() -> new IllegalArgumentException("현재 후보에 없는 코드입니다: " + id));
     stopPreview();
-    choices.clear();
-    Filter selected = (Filter) filter.getSelectedItem();
-    for (EmotionCatalog.Chord chord : catalog.candidates(selected == null ? "" : selected.id()))
-      choices.addElement(chord);
-    if (!choices.isEmpty()) chordList.setSelectedIndex(0);
-    else showSelected();
+    selectedChord = chord;
+    showSelected();
   }
 
   private void showSelected() {
-    stopPreview();
-    EmotionCatalog.Chord chord = chordList.getSelectedValue();
-    preview.setEnabled(chord != null);
-    add.setEnabled(chord != null);
-    if (chord == null) {
-      title.setText("화음을 골라 주세요");
-      tags.setText("");
-      description.setText("");
-      evidence.setText("");
-      return;
-    }
-    title.setText(chord.symbol());
-    tags.setText(catalog.tagsFor(chord.id()).stream()
-        .map(EmotionCatalog.Tag::labelKo).collect(Collectors.joining(" · ")));
-    String notes = switch (chord.notes().getFirst() == 60 ? chord.quality() : "other_root") {
-      case "major" -> "도(C4) · 미(E4) · 솔(G4)";
-      case "minor" -> "도(C4) · 미♭(E♭4) · 솔(G4)";
-      case "major_seventh" -> "도(C4) · 미(E4) · 솔(G4) · 시(B4)";
-      case "minor_seventh" -> "도(C4) · 미♭(E♭4) · 솔(G4) · 시♭(B♭4)";
-      case "augmented" -> "도(C4) · 미(E4) · 솔♯(G♯4)";
-      case "diminished" -> "도(C4) · 미♭(E♭4) · 솔♭(G♭4)";
-      case "dominant_seventh" -> "도(C4) · 미(E4) · 솔(G4) · 시♭(B♭4)";
-      default -> chord.notes().stream().map(NoteCanvas::noteName).collect(Collectors.joining(" · "));
-    };
-    description.setText(
-        notes
-            + "\n" + instrumentName(chord.program())
-            + " · " + NoteCanvas.noteName(chord.notes().getFirst()) + "부터 · 기본위치 · " + seconds(chord) + "초"
-            + "\n직접 들어보고 마음에 드는 소리를 골라 보세요.");
-    description.setCaretPosition(0);
-    preview.setText("화음 듣기 · " + seconds(chord) + "초");
-    evidence.setText(evidenceHtml(chord));
+    add.setEnabled(selectedChord != null);
+    selection.setText(selectedChord == null ? "코드를 골라 주세요" : "선택한 코드  " + selectedChord.symbol());
+    evidence.setText(selectedChord == null ? "" : evidenceHtml(selectedChord));
     evidence.setCaretPosition(0);
-    status.setText("선택: " + chord.symbol() + " · 화음 듣기로 비교해 보세요.");
+    status.setText(selectedChord == null ? "이 느낌에 연결된 후보가 없어요."
+        : "선택: " + selectedChord.symbol() + " · 카드의 듣기 버튼으로 비교해 보세요.");
+    refreshCards();
+  }
+
+  private void refreshCards() {
+    for (ChordCard card : cards) card.refresh();
+  }
+
+  private final class ChordCard extends JPanel {
+    private final EmotionCatalog.Chord chord;
+    private final JToggleButton choose = new JToggleButton("선택");
+    private final JButton listen;
+
+    ChordCard(EmotionCatalog.Chord chord) {
+      super(new BorderLayout(0, 8));
+      this.chord = chord;
+      setName("chord-card-" + chord.id());
+      setOpaque(false);
+      setBorder(BorderFactory.createEmptyBorder(16, 16, 13, 16));
+      setPreferredSize(new Dimension(280, 270));
+      JPanel heading = new JPanel(new BorderLayout(4, 0));
+      heading.add(Theme.label(chord.symbol(), 27));
+      choose.setName("chord-select-" + chord.id());
+      choose.setFont(Theme.font(12, false));
+      choose.getAccessibleContext().setAccessibleName(chord.symbol() + " 선택");
+      choose.addActionListener(event -> selectChord(chord.id()));
+      heading.add(choose, BorderLayout.EAST);
+      JPanel title = new JPanel(new BorderLayout(0, 3));
+      title.add(heading, BorderLayout.NORTH);
+      title.add(Theme.muted(chord.displayName()));
+      add(title, BorderLayout.NORTH);
+      ChordSketch sketch = new ChordSketch(chord);
+      sketch.addMouseListener(new MouseAdapter() {
+        @Override public void mousePressed(MouseEvent event) {
+          if (SwingUtilities.isLeftMouseButton(event)) { selectChord(chord.id()); choose.requestFocusInWindow(); }
+        }
+      });
+      add(sketch);
+      JPanel bottom = new JPanel(new BorderLayout(0, 4));
+      JLabel notes = new JLabel(chord.notes().stream().map(NoteCanvas::noteName).collect(Collectors.joining(" · ")), JLabel.CENTER);
+      notes.setFont(Theme.font(13, false));
+      bottom.add(notes, BorderLayout.NORTH);
+      listen = Theme.secondary("▶ 들어보기", () -> {
+        if (playingId.equals(chord.id()) && midi.playing()) stopPreview();
+        else { selectChord(chord.id()); preview(); }
+      });
+      listen.setName("chord-listen-" + chord.id());
+      listen.getAccessibleContext().setAccessibleName(chord.symbol() + " 비교 듣기");
+      bottom.add(listen);
+      add(bottom, BorderLayout.SOUTH);
+    }
+
+    void refresh() {
+      boolean selected = selectedChord != null && chord.id().equals(selectedChord.id());
+      choose.setSelected(selected); choose.setText(selected ? "선택됨" : "선택");
+      listen.setText(playingId.equals(chord.id()) ? "■ 듣기 정지" : "▶ 들어보기");
+      repaint();
+    }
+
+    @Override protected void paintComponent(Graphics raw) {
+      super.paintComponent(raw);
+      Graphics2D g = Theme.graphics(raw);
+      Theme.surface(g, 3, 2, getWidth()-8, getHeight()-9, 20, false, false);
+      if (selectedChord != null && chord.id().equals(selectedChord.id())) {
+        g.setColor(Theme.INK); g.setStroke(new BasicStroke(1.3f));
+        g.drawRoundRect(3, 2, getWidth()-8, getHeight()-9, 20, 20);
+      }
+      g.dispose();
+    }
+  }
+
+  /** All cards share one pitch scale computed from this catalog, never octave-spaced decoration. */
+  private final class ChordSketch extends JPanel {
+    private final EmotionCatalog.Chord chord;
+    ChordSketch(EmotionCatalog.Chord chord) {
+      this.chord = chord; setOpaque(false);
+      getAccessibleContext().setAccessibleName(chord.symbol() + " 구성음 그림");
+      getAccessibleContext().setAccessibleDescription(chord.notes().stream().map(NoteCanvas::noteName).collect(Collectors.joining(", ")));
+      setToolTipText("위로 갈수록 높은 음 · 모든 음을 동시에 " + seconds(chord) + "초 재생");
+    }
+    @Override protected void paintComponent(Graphics raw) {
+      super.paintComponent(raw);
+      Graphics2D g = Theme.graphics(raw);
+      int low = catalog.chords().stream().flatMap(c -> c.notes().stream()).mapToInt(Integer::intValue).min().orElse(60);
+      int high = catalog.chords().stream().flatMap(c -> c.notes().stream()).mapToInt(Integer::intValue).max().orElse(71);
+      int top = 12, bottom = Math.max(top+1, getHeight()-15), left = 29, right = Math.max(left+1, getWidth()-7);
+      g.setFont(Theme.font(10, false));
+      for (int pitch = low; pitch <= high; pitch++) {
+        int y = top + (high-pitch)*(bottom-top)/Math.max(1, high-low);
+        g.setColor(pitch%12==0 ? Theme.LINE : Theme.GRID); g.drawLine(left,y,right,y);
+        if (pitch == low || pitch == high) { g.setColor(Theme.MUTED); g.drawString(NoteCanvas.noteName(pitch),0,y+3); }
+      }
+      double halfHeight = Math.min(8.5, (bottom-top)*1.1/Math.max(1,high-low));
+      for (int pitch : chord.notes()) {
+        double y = top + (high-pitch)*(bottom-top)/(double)Math.max(1,high-low);
+        Shape shape = SoundShape.contour(left,y,right-left,halfHeight);
+        SoundShape.paint(g,shape,false,playingId.equals(chord.id()),true);
+      }
+      g.dispose();
+    }
+  }
+
+  private static final class CandidateGrid extends JPanel implements Scrollable {
+    CandidateGrid() { super(new GridLayout(0,3,12,12)); setOpaque(false); }
+    private int width() {
+      return getParent() instanceof JViewport viewport ? viewport.getExtentSize().width : 980;
+    }
+    private int columns() { return width() >= 840 ? 3 : 2; }
+    @Override public Dimension getPreferredSize() {
+      int rows = Math.max(1,(getComponentCount()+columns()-1)/columns());
+      return new Dimension(width(),rows*270+(rows-1)*12+4);
+    }
+    @Override public void doLayout() { ((GridLayout)getLayout()).setColumns(columns()); super.doLayout(); }
+    public Dimension getPreferredScrollableViewportSize() { return new Dimension(980,290); }
+    public boolean getScrollableTracksViewportWidth() { return true; }
+    public boolean getScrollableTracksViewportHeight() { return false; }
+    public int getScrollableUnitIncrement(Rectangle r,int orientation,int direction) { return 24; }
+    public int getScrollableBlockIncrement(Rectangle r,int orientation,int direction) { return Math.max(24,r.height-24); }
   }
 
   private String evidenceHtml(EmotionCatalog.Chord chord) {
@@ -297,21 +381,24 @@ public final class EmotionPalette extends JPanel {
   }
 
   public void preview() {
-    EmotionCatalog.Chord chord = chordList.getSelectedValue();
+    EmotionCatalog.Chord chord = selectedChord;
     if (chord == null) return;
     try {
       Phrase phrase = new Phrase("emotion-preview", "preview", LocalDate.of(2000, 1, 1),
           0, chord.bpm(), chord.program(), "", catalog.previewNotes(chord.id()));
       midi.loop(false);
       midi.play(List.of(new MidiEngine.Part(phrase, 0, 0, 100)), chord.durationTicks(), chord.bpm());
-      status.setText(chord.symbol() + " · " + seconds(chord) + "초 미리 듣기 · Esc로 정지");
+      playingId = chord.id();
+      refreshCards();
+      playbackTimer.start();
+      status.setText(chord.symbol() + " · " + seconds(chord) + "초 비교 듣기 · Esc로 정지");
     } catch (Exception ex) {
       status.setText("소리를 재생할 수 없어요. " + midi.status());
     }
   }
 
   private void insertSelected() {
-    EmotionCatalog.Chord chord = chordList.getSelectedValue();
+    EmotionCatalog.Chord chord = selectedChord;
     if (insert == null || chord == null) return;
     try {
       startBeat.commitEdit();
@@ -327,8 +414,11 @@ public final class EmotionPalette extends JPanel {
   }
 
   public void stopPreview() {
+    playbackTimer.stop();
     midi.stop();
-    status.setText("미리 듣기를 멈췄어요. 화음을 선택해 다시 들을 수 있어요.");
+    playingId = "";
+    refreshCards();
+    status.setText("듣기를 멈췄어요. 다른 코드와 비교해 보세요.");
   }
 
   public void close() {
@@ -339,7 +429,7 @@ public final class EmotionPalette extends JPanel {
   public static void showFor(MMM app, EditorPanel editor) {
     editor.stop();
     try {
-      JDialog dialog = new JDialog(app, "감정으로 화음 찾기", true);
+      JDialog dialog = new JDialog(app, "느낌으로 코드 추천", true);
       EmotionPalette panel = new EmotionPalette(EmotionCatalog.load(), app.midi,
           (chord, placement) -> {
             editor.insertChord(chord, placement.start(), placement.duration());
