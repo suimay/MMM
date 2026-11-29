@@ -41,8 +41,8 @@ public final class LiveSoundGuiTest {
   private static BufferedImage picture(JComponent component) {
     BufferedImage image=new BufferedImage(component.getWidth(),component.getHeight(),BufferedImage.TYPE_INT_RGB);Graphics2D g=image.createGraphics();component.paint(g);g.dispose();return image;
   }
-  private static long cyan(BufferedImage image) {
-    long count=0;for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){Color c=new Color(image.getRGB(x,y));if(c.getGreen()>150 && c.getBlue()>150 && c.getRed()<140)count++;}return count;
+  private static long liveInk(BufferedImage image) {
+    long count=0;for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){Color c=new Color(image.getRGB(x,y));if(c.getRed()<140 && c.getGreen()<140 && c.getBlue()<145)count++;}return count;
   }
   private static void animation(List<BufferedImage> frames) throws Exception {
     ImageWriter writer=ImageIO.getImageWritersByFormatName("gif").next();
@@ -67,13 +67,14 @@ public final class LiveSoundGuiTest {
       edt(()->{
         set("current",song);open(0);
         check(((JComboBox<?>)field(app.editor,"mode")).getSelectedIndex()==2,"New editor defaults to held-duration input");
-        ((JSlider)field(app.editor,"inputVelocity")).setValue(45);key(app.editor.piano,'A',true);
+        ((JSlider)field(app.editor,"inputVelocity")).setValue(45);
+        long emptyInk=liveInk(picture(app.editor.canvas));key(app.editor.piano,'A',true);
         check(app.editor.notes.isEmpty() && app.editor.pendingNotes().size()==1 && app.editor.dirty,"Note appears immediately before release and is guarded as a draft");
         var beginning=app.editor.pendingNotes().get(0);double initialWidth=app.editor.canvas.liveShape(beginning).getBounds2D().getWidth();
         List<BufferedImage> frames=new ArrayList<>();for(int frame:new int[]{1,30,60,90,120,180,240}){at(frame);tick();frames.add(picture(app.editor.canvas));}
         var held=app.editor.pendingNotes().get(0);Rectangle2D shortShape=app.editor.canvas.liveShape(held).getBounds2D();
         check(shortShape.getWidth()>initialWidth*20 && app.editor.notes.isEmpty(),"Tail grows while the key remains down, without a stored placeholder");
-        check(cyan(picture(app.editor.canvas))>50,"Held note is painted cyan on the actual editing canvas");
+        check(liveInk(picture(app.editor.canvas))>emptyInk+50,"Held note is painted graphite on the actual editing canvas");
         capture("live-sound-piano-short");for(int frame:new int[]{300,360,420,480}){at(frame);tick();frames.add(picture(app.editor.canvas));}animation(frames);capture("live-sound-piano-long");key(app.editor.piano,'A',false);
         check(app.editor.pendingNotes().isEmpty() && app.editor.notes.get(0).duration()==480 && app.editor.notes.get(0).velocity()==45,"Release freezes measured duration and input strength");
         ((JSlider)field(app.editor,"inputVelocity")).setValue(110);key(app.editor.piano,'D',true);at(1200);tick();var high=app.editor.pendingNotes().get(0);Rectangle2D longShape=app.editor.canvas.liveShape(high).getBounds2D();
@@ -90,8 +91,8 @@ public final class LiveSoundGuiTest {
       edt(()->{
         open(24);check(app.editor.liveView.isShowing() && app.editor.guitar.isShowing(),"Guitar surface and live drawing are visible together");
         key(app.editor.guitar,'S',true);at(240);tick();check(app.editor.pendingNotes().size()==6,"All six held chord notes appear immediately");
-        long shortPixels=cyan(picture(app.editor.liveView));at(720);tick();
-        check(cyan(picture(app.editor.liveView))>shortPixels,"Chord tails visibly grow in the performance-side drawing");
+        long shortPixels=liveInk(picture(app.editor.liveView));at(720);tick();
+        check(liveInk(picture(app.editor.liveView))>shortPixels,"Chord tails visibly grow in the performance-side drawing");
         capture("live-sound-guitar");ImageIO.write(picture(app.editor.liveView),"png",Path.of("build","evidence","live-sound-view.png").toFile());
         key(app.editor.guitar,'S',false);check(app.editor.notes.size()==6 && app.editor.notes.stream().allMatch(n->n.start()==0&&n.duration()==720),"A held chord releases with six equal measured durations");
         app.editor.undo();check(app.editor.notes.isEmpty(),"One undo removes the complete held chord");app.editor.redo();check(app.editor.notes.size()==6,"Chord redo restores all six notes");

@@ -38,7 +38,7 @@ public final class SoundShapeTest {
         strongBox = view.noteShape(strong).getBounds2D();
     check(
         Math.abs(longBox.getWidth() / shortBox.getWidth() - 2) < .001,
-        "duration is proportional to full tail length");
+        "duration is proportional to full object width");
     check(
         strongBox.getHeight() > shortBox.getHeight() * 1.5,
         "higher MIDI velocity creates thicker body");
@@ -48,11 +48,11 @@ public final class SoundShapeTest {
     Shape contour = view.noteShape(strong);
     Rectangle2D bounds = contour.getBounds2D();
     check(
-        section(contour, bounds.getX() + 22) > section(contour, bounds.getMaxX() - 10) * 3,
-        "attack body tapers into a thin decay tail");
+        section(contour, bounds.getMaxX() - 10) > bounds.getHeight() * .30,
+        "rounded end remains broad enough to see and resize");
     check(
         section(contour, bounds.getX() + 22) > section(contour, bounds.getMaxX() - 22),
-        "glyph is directionally asymmetric, never a capsule");
+        "asymmetric note body retains a directional shape");
     check(
         Math.abs(view.tailPoint(b).getX() - view.noteCenter(b).getX() - longBox.getWidth()) < .01,
         "tail handle matches exact MIDI note-off location");
@@ -72,7 +72,7 @@ public final class SoundShapeTest {
     g.setFont(Theme.font(23, true));
     g.drawString("소리 덩어리의 의미", 32, 42);
     g.setFont(Theme.font(14, false));
-    String[] headings = {"길이 · 꼬리의 길이", "세기 · 덩어리의 두께", "높낮이 · 위아래 위치"};
+    String[] headings = {"길이 · 덩어리의 너비", "세기 · 덩어리의 두께", "높낮이 · 위아래 위치"};
     for (int r = 0; r < 3; r++) {
       int y = 120 + r * 135;
       g.setColor(Theme.MUTED);

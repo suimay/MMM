@@ -30,10 +30,8 @@ public final class SongCell extends JPanel implements ListCellRenderer<Song> {
     Graphics2D g = (Graphics2D) raw.create();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     int w = getWidth(), h = getHeight();
-    g.setColor(selected ? Theme.WASH : Theme.SURFACE);
-    g.fillRoundRect(0, 4, w - 1, h - 9, 12, 12);
-    g.setColor(selected ? Theme.ORANGE : Theme.LINE);
-    g.drawRoundRect(0, 4, w - 1, h - 9, 12, 12);
+    Theme.surface(g,4,5,w-10,h-14,20,selected,false);
+    if(selected){g.setColor(Theme.INK);g.fillRoundRect(9,24,3,h-48,3,3);}
     Phrase latest = records.isEmpty() ? null : records.get(records.size() - 1);
     if (latest != null) SoundShape.miniature(g, latest.visualNotes(), 20, 26, 128, 54);
     g.setColor(Theme.INK);

@@ -10,8 +10,6 @@ import javax.swing.*;
 public final class Piano extends JPanel {
   private static final int[] SHARPS = {1,3,6,8,10};
   private static final String WHITE_SHORTCUTS = "ASDFGHJK", BLACK_SHORTCUTS = "WETYU";
-  private static final Color WHITE_KEY = new Color(255,255,253), KEY_LINE = new Color(178,176,170),
-      BLACK_KEY = new Color(28,28,27), DISABLED_WHITE = new Color(237,235,229), DISABLED_BLACK = new Color(77,76,72);
   private final Map<Integer, Integer> held = new HashMap<>();
   private final IntConsumer press, release;
   private final BooleanSupplier pentatonic;
@@ -24,6 +22,7 @@ public final class Piano extends JPanel {
     this.press = press;
     this.release = release;
     setFocusable(true);
+    setOpaque(false);
     setPreferredSize(new Dimension(900, 122));
     setMinimumSize(new Dimension(300, 84));
     setToolTipText("피아노 건반");
@@ -181,20 +180,21 @@ public final class Piano extends JPanel {
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     for(int i=0;i<whites.length;i++) {
       int p=whites[i];Rectangle key=whiteBounds(i);
-      g.setColor(down(p)?Theme.ORANGE:!allowed(p)?DISABLED_WHITE:hover==p?Theme.WASH:WHITE_KEY);
-      g.fillRect(key.x,key.y,key.width,key.height);
-      g.setColor(KEY_LINE);g.drawRect(key.x,key.y,key.width,key.height);
+      Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,down(p),false);
+      if(!allowed(p)){g.setColor(new Color(130,130,130,45));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
+      if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       String shortcut=shortcut(p);
-      g.setColor(down(p)?Color.WHITE:allowed(p)?Theme.INK:Theme.MUTED);
+      g.setColor(allowed(p)?Theme.INK:Theme.MUTED);
       centered(g,solfege(p),key,getHeight()-26,Theme.font(12,!shortcut.isEmpty()));
       if(!shortcut.isEmpty())centered(g,shortcut,key,getHeight()-10,Theme.font(10,true));
       else if(p%12==0)centered(g,NoteCanvas.noteName(p),key,getHeight()-10,Theme.font(10,false));
     }
     for(int i=0;i<whites.length;i++)if(sharpAfter(i)) {
       int p=whites[i]+1;Rectangle key=blackBounds(i);
-      g.setColor(down(p)?Theme.ORANGE:!allowed(p)?DISABLED_BLACK:hover==p?new Color(61,59,55):BLACK_KEY);
-      g.fillRect(key.x,key.y,key.width,key.height);
-      g.setColor(new Color(10,10,10));g.drawRect(key.x,key.y,key.width-1,key.height-1);
+      Theme.surface(g,key.x,key.y,Math.max(1,key.width-1),Math.max(1,key.height-3),5,down(p),true);
+      if(!allowed(p)){g.setColor(new Color(220,220,218,100));g.fillRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
+      if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
+      if(down(p)){g.setColor(Theme.HIGHLIGHT);g.fillRoundRect(key.x+3,key.y+key.height-9,Math.max(2,key.width-6),3,3,3);}
       String shortcut=shortcut(p);
       if(!shortcut.isEmpty()) {
         g.setColor(down(p)?Color.WHITE:new Color(225,222,215));

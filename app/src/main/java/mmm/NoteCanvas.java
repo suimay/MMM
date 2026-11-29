@@ -298,16 +298,23 @@ public final class NoteCanvas extends JPanel {
     g.setFont(Theme.font(11, false));
     for (int i = 0; i <= 16; i++) {
       int x = LEFT + i * plotWidth() / 16;
-      g.setColor(i % 4 == 0 ? Theme.LINE : new Color(244, 240, 232));
+      g.setColor(i % 4 == 0 ? Theme.LINE : Theme.GRID);
       g.drawLine(x, TOP - 12, x, getHeight() - BOTTOM + 5);
       if (i % 4 == 0 && i < 16) {
         g.setColor(Theme.MUTED);
         g.drawString((i / 4 + 1) + "박", x + 4, getHeight() - 16);
       }
     }
+    int[] visibleRange = displayRange();
+    for (int note = visibleRange[0]; note <= visibleRange[1]; note++) {
+      if (note % 12 != 0) continue;
+      int y = TOP + (visibleRange[1] - note) * plotHeight() / (visibleRange[1] - visibleRange[0]);
+      g.setColor(Theme.GRID);g.drawLine(LEFT,y,getWidth()-RIGHT,y);
+      g.setColor(Theme.MUTED);g.drawString(noteName(note),5,y+4);
+    }
     g.setColor(Theme.MUTED);
-    g.drawString("높게", 7, TOP);
-    g.drawString("낮게", 7, getHeight() - BOTTOM);
+    g.drawString("높게", 7, TOP-18);
+
     if (!editable) g.drawString("읽기 전용 · 선택하여 듣기", LEFT, 18);
     for (ExpressionRange range : expressionSource.get()) {
       int x1 = (int) tickX(range.start()), x2 = (int) tickX(range.end());
@@ -318,7 +325,7 @@ public final class NoteCanvas extends JPanel {
     for (int i = 0; i < restSource.get().size(); i++) {
       RestEvent rest = restSource.get().get(i);
       Rectangle2D box = restBounds(rest);
-      g.setColor(i == selectedRest ? Theme.WASH : new Color(237, 237, 232));
+      g.setColor(i == selectedRest ? Theme.WASH : Theme.WASH);
       g.fill(box);
       g.setColor(i == selectedRest ? Theme.ORANGE : Theme.MUTED);
       g.draw(box);

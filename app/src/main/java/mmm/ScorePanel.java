@@ -115,7 +115,7 @@ public final class ScorePanel extends JPanel implements Printable {
     g.drawString("4", 55, top + 45);
     for (int beat = 0; beat <= 4; beat++) {
       int x = (int) beatX(beat * 480);
-      g.setColor(new Color(235, 232, 224));
+      g.setColor(Theme.GRID);
       g.drawLine(x, top - 12, x, footer+15);
       g.setColor(Theme.MUTED);
       g.setFont(new Font("SansSerif", Font.PLAIN, 11));

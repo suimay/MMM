@@ -41,16 +41,17 @@ public final class ArtAssets {
 
   private static synchronized ImageIcon icon(String name, int size, Picture fallback) {
     BufferedImage original =
-        cache.computeIfAbsent(
-            name,
-            key -> {
-              try (var stream = ArtAssets.class.getResourceAsStream("/images/" + key + ".png")) {
-                if (stream != null) return ImageIO.read(stream);
-              } catch (IOException ignored) {
-              }
-              return fallback.create();
-            });
+        cache.computeIfAbsent(name, key -> monochrome(fallback.create()));
     return new ImageIcon(original.getScaledInstance(size, size, Image.SCALE_SMOOTH));
+  }
+
+  private static BufferedImage monochrome(BufferedImage source) {
+    for(int y=0;y<source.getHeight();y++)for(int x=0;x<source.getWidth();x++){
+      int pixel=source.getRGB(x,y),alpha=(pixel>>>24)&255;
+      int luminance=(int)(.2126*((pixel>>>16)&255)+.7152*((pixel>>>8)&255)+.0722*(pixel&255));
+      source.setRGB(x,y,(alpha<<24)|(luminance<<16)|(luminance<<8)|luminance);
+    }
+    return source;
   }
 
   private static Graphics2D graphics(BufferedImage image) {

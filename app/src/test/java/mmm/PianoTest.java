@@ -74,7 +74,8 @@ public final class PianoTest {
         pentatonic.set(false);piano.releaseAll();
         BufferedImage image=new BufferedImage(882,112,BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics=image.createGraphics();piano.paint(graphics);graphics.dispose();
-        check(new Color(image.getRGB(321,20)).getRed()<50 && new Color(image.getRGB(330,73)).getRed()>240,
+        check(new Color(image.getRGB(321,20)).getRed()<100 && new Color(image.getRGB(330,73)).getRed()>220
+                && new Color(image.getRGB(330,73)).getRed()-new Color(image.getRGB(321,20)).getRed()>120,
             "Visible black and white key layers match the playable regions");
         Path directory=Path.of("build","evidence");Files.createDirectories(directory);
         ImageIO.write(image,"png",directory.resolve("piano-keyboard.png").toFile());

@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import javax.swing.*;
 
-/** Wooden instrument body, chord strips, playable strings and a chromatic fretboard. */
+/** Matte instrument surface; chord and fret geometry is shared with pointer hit testing. */
 public final class StringInstrument extends PlayableSurface {
   private static final String KEYS="ASDFGHJK";
   private static final String[] CHORDS={"Em","Am","Dm","G","C","F","Bb","Bdim"};
@@ -26,7 +26,7 @@ public final class StringInstrument extends PlayableSurface {
     super(press,release);this.bass=bass;setLayout(new BorderLayout());
     getAccessibleContext().setAccessibleName(bass?"베이스 4줄 연주":"기타 6줄 연주");
     JPanel bar=new JPanel(new BorderLayout());bar.setOpaque(false);bar.setBorder(BorderFactory.createEmptyBorder(8,14,6,14));
-    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(bass?new Color(255,234,200):new Color(75,42,24));bar.add(title,BorderLayout.WEST);
+    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(Theme.INK);bar.add(title,BorderLayout.WEST);
     JToggleButton chord=new JToggleButton("코드",true),note=new JToggleButton("노트");
     ButtonGroup modes=new ButtonGroup();modes.add(chord);modes.add(note);
     chord.setFocusable(false);note.setFocusable(false);
@@ -44,7 +44,7 @@ public final class StringInstrument extends PlayableSurface {
     int next=Math.max(bass?-24:-36,Math.min(bass?72:48,octave+12*Integer.signum(direction)));
     if(next!=octave){releaseAll();octave=next;updateRange();repaint();}requestFocusInWindow();
   }
-  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));range.setForeground(new Color(84,54,34));lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
+  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));range.setForeground(Theme.MUTED);lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
   private int strings(){return bass?4:6;}
   private int boardTop(){return 92;}
   private int boardBottom(){return Math.max(boardTop()+65,getHeight()-18);}
@@ -90,36 +90,34 @@ public final class StringInstrument extends PlayableSurface {
     return false;
   }
   @Override protected void paintComponent(Graphics raw) {
-    super.paintComponent(raw);Graphics2D g=(Graphics2D)raw.create();
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+    super.paintComponent(raw);Graphics2D g=Theme.graphics(raw);
     int w=getWidth(),h=getHeight(),top=boardTop(),bottom=boardBottom();
-    g.setPaint(new GradientPaint(0,0,bass?new Color(108,43,20):new Color(245,203,129),w,h,bass?new Color(219,149,51):new Color(196,128,58)));g.fillRoundRect(0,0,w,h,16,16);
-    for(int y=2;y<h;y+=4){g.setColor(new Color(99,46,16,16+(y%13)));g.drawLine(0,y,w,y+(y%7)-3);}
-    if(bass){Path2D guard=new Path2D.Double();guard.moveTo(w*.72,0);guard.lineTo(w,0);guard.lineTo(w,top+85);guard.lineTo(w*.5,top+85);guard.closePath();g.setColor(new Color(232,225,195,195));g.fill(guard);}
-    else {
-      int r=Math.max(75,Math.min(155,h/2));g.setColor(new Color(88,43,19));g.fillOval(w/2-r,top-r/2,r*2,r*2);
-      g.setStroke(new BasicStroke(4));g.setColor(new Color(225,189,120));g.drawOval(w/2-r+9,top-r/2+9,r*2-18,r*2-18);g.setColor(new Color(34,23,18));g.fillOval(w/2-r+16,top-r/2+16,r*2-32,r*2-32);
-    }
-    g.setPaint(new GradientPaint(0,top,new Color(85,43,25),0,bottom,new Color(36,24,21)));g.fillRect(0,top,w,Math.max(0,bottom-top+8));
-    for(int y=top+2;y<bottom;y+=7){g.setColor(new Color(197,144,92,13));g.drawLine(0,y,w,y+2);}
+    Theme.surface(g,3,2,w-8,h-9,22,false,false);
     int count=chords?8:13,left=42,width=Math.max(1,w-66);
     for(int column=0;column<count;column++) {
       int x=left+column*width/count,end=left+(column+1)*width/count,cx=(x+end)/2;
       boolean active=false;for(int row=0;row<strings();row++)active|=activeCell(row,column);
-      if(chords){g.setColor(active?new Color(65,139,189,180):new Color(177,123,63,85));g.fillRoundRect(x+4,57,Math.max(1,end-x-8),bottom-51,18,18);}
-      else {g.setColor(new Color(204,190,157,190));g.setStroke(new BasicStroke(column==0?5:2));g.drawLine(x,top,x,bottom+8);if(Set.of(3,5,7,9,12).contains(column)){g.setColor(new Color(220,209,175,130));g.fillOval(cx-4,(top+bottom)/2-4,8,8);}}
-      g.setColor(new Color(72,38,21,180));g.fillRoundRect(x+9,60,Math.max(1,end-x-18),25,8,8);
-      g.setFont(Theme.font(chords?18:13,chords));g.setColor(new Color(255,235,204));centered(g,chords?CHORDS[column]:Integer.toString(column),cx,78);
-      if(chords){g.setFont(Theme.font(10,true));g.setColor(new Color(239,226,200));centered(g,String.valueOf(KEYS.charAt(column)),cx,bottom-4);}
+      if(chords)Theme.surface(g,x+3,57,Math.max(1,end-x-7),bottom-54,12,active,false);
+      else {
+        g.setColor(column==0?Theme.MUTED:Theme.LINE);g.setStroke(new BasicStroke(column==0?3:1));
+        g.drawLine(x,top,x,bottom);
+        if(Set.of(3,5,7,9,12).contains(column)){g.setColor(Theme.MUTED);g.fillOval(cx-3,(top+bottom)/2-3,6,6);}
+      }
+      g.setColor(Theme.INK);g.setFont(Theme.font(chords?16:12,chords));
+      centered(g,chords?CHORDS[column]:Integer.toString(column),cx,78);
+      if(chords){g.setFont(Theme.font(10,false));g.setColor(Theme.MUTED);centered(g,String.valueOf(KEYS.charAt(column)),cx,bottom-4);}
     }
     for(int row=0;row<strings();row++) {
-      int y=rowY(row);float thickness=(bass?2.5f:1.2f)+row*(bass?.65f:.3f);
-      g.setStroke(new BasicStroke(thickness+2));g.setColor(new Color(5,5,5,130));g.drawLine(0,y+3,w,y+3);
-      g.setStroke(new BasicStroke(thickness));g.setColor(new Color(197,192,174));g.drawLine(0,y,w,y);
-      g.setStroke(new BasicStroke(1));g.setColor(new Color(248,243,222));g.drawLine(0,y-1,w,y-1);
-      g.setFont(Theme.font(11,true));g.setColor(new Color(242,227,199));g.drawString(Integer.toString(row+1),12,y-6);
-      for(int column=0;column<count;column++)if(activeCell(row,column)){int cx=left+(2*column+1)*width/(2*count);g.setColor(Theme.ORANGE);g.fillOval(cx-7,y-7,14,14);}
+      int y=rowY(row);float thickness=(bass?2f:1f)+row*.20f;
+      g.setStroke(new BasicStroke(thickness+1));g.setColor(Theme.HIGHLIGHT);g.drawLine(left,y+1,w-24,y+1);
+      g.setStroke(new BasicStroke(thickness));g.setColor(Theme.MUTED);g.drawLine(left,y,w-24,y);
+      g.setFont(Theme.font(11,false));g.drawString(Integer.toString(row+1),18,y+4);
+      for(int column=0;column<count;column++)if(activeCell(row,column)) {
+        int cx=left+(2*column+1)*width/(2*count);
+        Theme.surface(g,cx-8,y-8,16,16,16,true,true);
+        g.setColor(Theme.ACCENT);g.fillOval(cx-4,y-4,8,8);
+      }
     }
-    if(hasFocus()){g.setColor(Theme.ORANGE);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,w-3,h-3,14,14);}g.dispose();
+    if(hasFocus())Theme.focus(g,w,h,20);g.dispose();
   }
 }

@@ -4,70 +4,44 @@ import java.awt.*;
 import java.awt.geom.*;
 import mmm.Model.*;
 
-/** Semantic sound glyph: attack body -> decaying tail, not a capsule or measured waveform. */
+/** Tactile note: exact start/end, pitch position and velocity thickness; no measured waveform. */
 public final class SoundShape {
   public record LiveNote(double start,double duration,int pitch,int velocity) {}
-  public static final Color LIVE = new Color(93,239,235);
+  public static final Color LIVE = Theme.ACCENT;
   private SoundShape() {}
+  public static double thickness(int velocity) { return 8 + velocity * .19; }
 
-  public static double thickness(int velocity) {
-    return 8 + velocity * 0.19;
+  /** Rounded asymmetric mass with a broad editable end, including very short notes. */
+  public static Shape contour(double x,double y,double width,double halfHeight) {
+    double w=Math.max(2,width), h=Math.max(1,halfHeight);
+    Path2D p=new Path2D.Double();
+    p.moveTo(x,y);
+    p.curveTo(x,y-h*.72,x+w*.12,y-h,x+w*.28,y-h);
+    p.curveTo(x+w*.52,y-h,x+w*.62,y-h*.62,x+w*.86,y-h*.62);
+    p.curveTo(x+w*.96,y-h*.62,x+w,y-h*.34,x+w,y);
+    p.curveTo(x+w,y+h*.36,x+w*.96,y+h*.62,x+w*.86,y+h*.62);
+    p.curveTo(x+w*.59,y+h*.62,x+w*.47,y+h,x+w*.25,y+h);
+    p.curveTo(x+w*.10,y+h,x,y+h*.68,x,y);
+    p.closePath();return p;
   }
-
-  public static Shape contour(double x, double y, double width, double halfHeight) {
-    double w = Math.max(2, width),
-        head = Math.min(32, w * .25),
-        neck = Math.min(w * .76, head * 2.5);
-    Path2D p = new Path2D.Double();
-    p.moveTo(x, y);
-    p.curveTo(x, y - halfHeight * .62, x + head * .32, y - halfHeight, x + head, y - halfHeight);
-    p.curveTo(
-        x + head * 1.5,
-        y - halfHeight,
-        x + head * 1.6,
-        y - halfHeight * .22,
-        x + neck,
-        y - halfHeight * .14);
-    p.curveTo(x + w * .9, y - halfHeight * .08, x + w, y - halfHeight * .10, x + w, y);
-    p.curveTo(
-        x + w,
-        y + halfHeight * .10,
-        x + w * .9,
-        y + halfHeight * .08,
-        x + neck,
-        y + halfHeight * .14);
-    p.curveTo(
-        x + head * 1.6,
-        y + halfHeight * .22,
-        x + head * 1.5,
-        y + halfHeight,
-        x + head,
-        y + halfHeight);
-    p.curveTo(x + head * .32, y + halfHeight, x, y + halfHeight * .62, x, y);
-    p.closePath();
-    return p;
-  }
-
-  public static void paint(
-      Graphics2D g, Shape shape, boolean selected, boolean sounding, boolean readonly) {
-    g.setColor(readonly ? new Color(151, 148, 139) : new Color(91, 89, 81));
-    g.fill(shape);
-    if (selected) {
-      g.setColor(Theme.ORANGE);
-      g.setStroke(new BasicStroke(2));
-      g.draw(shape);
+  public static void paint(Graphics2D raw,Shape shape,boolean selected,boolean sounding,boolean readonly) {
+    Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
+    double h=Math.max(1,b.getHeight());
+    for(int i=4;i>=1;i--){
+      g.setColor(new Color(32,33,35,6));
+      g.fill(AffineTransform.getTranslateInstance(1,i*.65).createTransformedShape(shape));
     }
-    if (sounding) {
-      g.setColor(Theme.ORANGE);
-      g.fill(shape);
-    }
+    Color top=selected?new Color(176,177,177):sounding?new Color(129,131,134):Theme.HIGHLIGHT;
+    Color mid=selected?new Color(134,136,138):sounding?new Color(87,90,94):new Color(221,220,217);
+    Color bottom=selected?new Color(100,102,105):sounding?Theme.INK:new Color(178,178,176);
+    g.setPaint(new LinearGradientPaint((float)b.getX(),(float)b.getY(),(float)b.getX(),(float)(b.getY()+h),
+        new float[]{0,.52f,1},new Color[]{top,mid,bottom}));g.fill(shape);
+    g.setStroke(new BasicStroke(selected?1.5f: .7f));
+    g.setColor(selected?Theme.INK:new Color(89,90,91,55));g.draw(shape);
+    if(sounding){g.setStroke(new BasicStroke(1.5f));g.setColor(Theme.INK);g.draw(shape);}
+    g.dispose();
   }
-
-  public static void paintLive(Graphics2D g,Shape shape) {
-    g.setColor(new Color(80,231,229,24));g.setStroke(new BasicStroke(12,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.draw(shape);
-    g.setColor(new Color(80,231,229,52));g.setStroke(new BasicStroke(5,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.draw(shape);
-    g.setColor(LIVE);g.fill(shape);
-  }
+  public static void paintLive(Graphics2D g,Shape shape) { paint(g,shape,false,true,false); }
 
   public static void miniature(
       Graphics2D g, java.util.List<NoteEvent> notes, double x, double y, double w, double h) {
