@@ -1,4 +1,97 @@
-# Instrument-specific spectral sound shapes
+# MMM visual design iterations
+
+## Current direction: flat solid colours — 2026-11-30
+
+The user rejected the gradient version after seeing it in the application. The problem was the
+shaded, glossy treatment across the interface, not just the choice of hue. The current version
+therefore uses solid note fills, flat controls and bright neutral surfaces.
+
+### What changed and why
+
+| Area | Current treatment | Purpose |
+| --- | --- | --- |
+| Note shapes | One opaque colour per instrument, thin boundary; no gradients, shadow or specular highlight | Let the contour read clearly without a jelly-like finish |
+| Note selection/playback | Flat boundary lines; playing notes use a slightly darker solid fill | Keep state visible while the interior remains flat |
+| Cards, buttons, inputs, tabs and piano keys | Solid fill and thin boundary | Remove mixed visual depth across the application |
+| Strength knob and slider | Flat disc/track and existing position marks | Preserve interaction without simulated lighting |
+| Guitar, bass and drums | Existing instrument silhouettes in solid colours | Keep recognizable instruments with the same flat treatment |
+| Selected chord tag | Dark accent text on a pale accent fill | Fix low text contrast in the selected state |
+
+### Note palette
+
+| Instrument | Solid fill |
+| --- | --- |
+| Piano/default | `#7479D4` |
+| Bass | `#8975B5` |
+| Guitar | `#DD8D7B` |
+| Drums | `#DFC15A` |
+| Existing bell family | `#B09AC6` |
+
+These are design choices, not a measured sound spectrum or an emotion classification.
+Instrument names remain visible. The shape, start/end time, pitch/velocity mapping, resize
+handles, instrument programs, note/rest/expression data, MIDI, file storage and server APIs
+are unchanged.
+
+### Actual painter/component previews
+
+These PNGs are rendered by the application's Swing classes with fixed sample data. The editor
+image is a review layout of real components, not a screenshot of the complete running app.
+
+![Flat note colours and states](iteration-03-flat.png)
+
+![Flat editor components](editor-flat-components.png)
+
+![Flat instrument components](instruments-flat-components.png)
+
+### Validation
+
+- JDK 21 `sh app/build.sh`: **640 client checks passed**, including instrument hit areas,
+  chromatic input, chord strings, MIDI identity, note geometry, selection during playback,
+  dynamic instrument colour propagation, persistence and emotion-tag provenance.
+- `git diff --check`: passed.
+- `rg -n 'GradientPaint' app/src/main/java/mmm`: no matches in production painter source.
+- One regression check was added for overlapping same-instrument notes: internal boundaries must remain visible compared with a merged silhouette. Existing 639 checks plus this check total 640.
+- These checks do not establish audible playback quality or remote synchronization in the
+  presentation environment.
+- The packaged flat preview was launched locally, and the actual application window was visually
+  inspected: solid piano notes, flat buttons/knob/keys and light surfaces were present. This does
+  not establish an audible playback or remote-server rehearsal.
+
+### Detailed change history
+
+| Stage | GitHub commit | Scope |
+| --- | --- | --- |
+| Replace gradient notes with solid colours | `e66c746` | SoundShape and note preview labels |
+| Flatten common controls and lighten surfaces | `c7aedd3` | Theme and VolumeKnob |
+| Flatten instrument surfaces | `ab78b6c` | StringInstrument and DrumKit |
+| Improve selected chord-tag contrast | `a776102` | EmotionPalette |
+| Preserve overlapping chord boundaries | `b9ac3d4` | SoundShape and one visual regression check |
+| Record current review and reproducible previews | This documentation commit | Current images and review instructions |
+
+The implementation commits describe the trigger, changed files/behaviour, preserved interactions
+and verification. Earlier gradient commits remain in history so that the rejected direction and
+its replacement can be traced. They are not the current visual specification.
+
+### Reproduce the current previews
+
+Run from the repository root with JDK 21 available:
+
+```sh
+sh app/build.sh
+mkdir -p /tmp/mmm-flat-preview
+javac --release 21 -encoding UTF-8 -cp app/build/classes -d /tmp/mmm-flat-preview app/tools/preview/MMMSpectralPreview.java app/tools/preview/MMMEditorPreview.java app/tools/preview/MMMInstrumentPreview.java
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-flat-preview mmm.MMMSpectralPreview /tmp/mmm-flat-preview/notes.png
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-flat-preview mmm.MMMEditorPreview /tmp/mmm-flat-preview/editor.png '피아노 · 단색 시각 편집' 0
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-flat-preview mmm.MMMInstrumentPreview /tmp/mmm-flat-preview/instruments.png
+```
+
+---
+
+## Archived direction: gradient proposal (rejected)
+
+The following records the earlier proposal and its review, rather than the current appearance.
+To reproduce these earlier images, use commit `3c74e988a3920207ad7aaa1ef5051d6fab519f2a`.
+
 
 ## 1. Direction — 2026-11-30
 
