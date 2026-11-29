@@ -33,6 +33,43 @@ public final class MMM extends JFrame {
     return 0;
   }
 
+  // My instrument per 함께 곡, kept on this computer next to the other app data.
+  private final java.util.Properties myInstruments = new java.util.Properties();
+  private boolean myInstrumentsLoaded;
+
+  private java.nio.file.Path myInstrumentFile() { return dataPath.resolve("song-instruments.properties"); }
+
+  /** The instrument this user plays in the song: their own choice, else the song's default. */
+  public int myInstrument(Song song) {
+    if (!myInstrumentsLoaded) {
+      myInstrumentsLoaded = true;
+      try (java.io.InputStream in = java.nio.file.Files.newInputStream(myInstrumentFile())) {
+        myInstruments.load(in);
+      } catch (java.io.IOException ignored) {
+        // nothing saved yet
+      }
+    }
+    String saved = myInstruments.getProperty(service.user() + "|" + song.id());
+    if (saved != null) {
+      try {
+        return Integer.parseInt(saved);
+      } catch (NumberFormatException ignored) {
+        // fall back to the song's instrument
+      }
+    }
+    return song.instrument();
+  }
+
+  public void setMyInstrument(Song song, int program) {
+    myInstrument(song);
+    myInstruments.setProperty(service.user() + "|" + song.id(), Integer.toString(program));
+    try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(myInstrumentFile())) {
+      myInstruments.store(out, "내 악기 · 함께 곡별");
+    } catch (java.io.IOException ignored) {
+      // the choice still applies until the app closes
+    }
+  }
+
   public final MusicService service;
   public final MidiEngine midi = new MidiEngine();
   public Settings settings = new Settings(80, 0, true);
@@ -891,7 +928,7 @@ public final class MMM extends JFrame {
                 date,
                 0,
                 current.bpm(),
-                current.instrument(),
+                current.shared() ? myInstrument(current) : current.instrument(),
                 "",
                 List.of())
             : current.shared()
@@ -1374,12 +1411,20 @@ public final class MMM extends JFrame {
     JPanel p = Theme.column();
     p.add(new JLabel(service.remote() ? "이 서버의 곡 소유자가 발급한 초대 코드를 입력하세요." : "소유자가 발급한 로컬 초대 코드를 입력하세요."));
     p.add(code);
+    JComboBox<String> myInst = new JComboBox<>(INSTRUMENT_NAMES);
+    selectInstrument(myInst, settings.instrument());
+    p.add(Theme.row(new JLabel("내 악기"), myInst));
+    p.add(Theme.muted("들어온 뒤에도 곡 화면에서 언제든 바꿀 수 있어요."));
     if (JOptionPane.showConfirmDialog(this, p, "D02 · 초대 참여", JOptionPane.OK_CANCEL_OPTION)
         == JOptionPane.OK_OPTION) {
       String value = code.getText().strip();
+      int program = instrumentProgram(myInst);
       work(
           () -> {
+            java.util.Set<String> before = new java.util.HashSet<>();
+            for (Song known : service.songs()) before.add(known.id());
             service.join(value);
+            for (Song now : service.songs()) if (!before.contains(now.id())) setMyInstrument(now, program);
             return null;
           },
           v -> library());
