@@ -30,7 +30,7 @@ public final class NavigationWeekGuiTest {
     JTabbedPane tabs=find(app.getContentPane(),JTabbedPane.class);tabs.setSelectedIndex(1);
     @SuppressWarnings("unchecked") JList<Song> list=find((Container)tabs.getComponentAt(1),JList.class);
     for(int i=0;i<list.getModel().getSize();i++)if(list.getModel().getElementAt(i).id().equals("together"))list.setSelectedIndex(i);
-    button((Container)tabs.getComponentAt(1),"선택한 곡 열기").doClick();
+    list.getActionMap().get("open-song").actionPerformed(new java.awt.event.ActionEvent(list,0,"open-song"));
   }
   private static void back() throws Exception {click("‹ 뒤로가기");}
   private static JLabel logo() throws Exception {return (JLabel)get("logo");}
@@ -57,7 +57,7 @@ public final class NavigationWeekGuiTest {
         check(button(app,"‹ 보관함")==null&&button(app,"‹ 주간으로")==null&&button(app,"‹ 뒤로")==null,"All screens use the single Back control without competing destination buttons");
         check(button(group(board,"shared-week-navigation"),"이번 주")!=null,"Calendar navigation is grouped above the records");
         check(button(group(board,"shared-record-actions"),"내 오늘 기록")!=null&&button(group(board,"shared-record-actions"),"소리 일기장")!=null,"Writing and diary actions share the record area");
-        check(button(group(board,"shared-playback"),"이번 주 전체 듣기")!=null&&button(group(board,"shared-playback"),"정지")!=null&&button(group(board,"shared-playback"),"함께 듣기")!=null,"Weekly playback, transport and part controls share the bottom player");
+        check(button(group(board,"shared-playback"),"이번 주 전체 듣기")!=null&&button(group(board,"shared-playback"),"정지")!=null&&button(group(board,"shared-playback"),"파트별 음량")!=null,"Weekly playback, transport and part controls share the bottom player");
         check(button(group(board,"shared-playback"),"내 오늘 기록")==null&&button(group(board,"shared-playback"),"소리 일기장")==null,"Record navigation is separated from the player");
         board.selectRecord("star",DAY);home();check(get("screen").equals("S01"),"Clicking the logo goes to the opening home screen");int count=depth();home();check(depth()==count,"Repeated logo clicks do not add duplicate history");back();
       });idle();
@@ -105,7 +105,7 @@ public final class NavigationWeekGuiTest {
         app.setSize(1000,720);app.validate();
         ExpressionGuiTest.inFrame(button(app,"‹ 뒤로가기"),"Unified Back stays fully visible at minimum size");
         int actionIndex=0;
-        for(String label:List.of("이번 주 전체 듣기","내 오늘 기록","소리 일기장","함께 듣기","기록 자세히"))
+        for(String label:List.of("이번 주 전체 듣기","내 오늘 기록","소리 일기장","파트별 음량","기록 자세히"))
           ExpressionGuiTest.inFrame(button(board,label),"Grouped action "+(++actionIndex)+" remains fully visible at minimum size");
         check(logo().isShowing(),"Logo remains available as Home at minimum size");
         capture("navigation-minimum");app.setSize(1280,880);app.validate();back();

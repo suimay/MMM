@@ -388,7 +388,7 @@ public final class GuiFlowTest {
             check(
                 app.editor.notes.get(0).equals(resizeBefore), "undo restores entire resized glyph");
             app.editor.memo.setText("핵심 경로 검증");
-            click("편집 전 듣기");
+            click("처음 소리와 비교");
             click("들어보기");
             app.midi.pauseResume();
             check(app.midi.paused(), "pause transport");
@@ -658,7 +658,7 @@ public final class GuiFlowTest {
             check(
                 find(app.getContentPane(), SharedWeekPanel.class) == board,
                 "friend detail returns to same shared board");
-            click("함께 듣기");
+            click("파트별 음량");
             check(get("screen").equals("S09"), "S09 ensemble accessible");
             capture("S09-ensemble");
             EnsemblePanel mix = find(app.getContentPane(), EnsemblePanel.class);

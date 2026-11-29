@@ -65,7 +65,7 @@ public final class MMM extends JFrame {
   private final Map<String, List<Phrase>> libraryRecords = new HashMap<>();
 
   public MMM(MusicService service, Path dataPath) {
-    super("MMM · 음음음 2.6.0 · " + (service.remote() ? "원격" : "로컬"));
+    super("MMM · 음음음 2.6.0");
     this.service = service;
     this.dataPath = dataPath;
     this.week = Model.monday(service.today());
@@ -430,7 +430,7 @@ public final class MMM extends JFrame {
           case "S05", "S08" -> current == null ? "한 주의 기록" : current.name();
           case "S06" -> "오늘의 한 마디";
           case "S07" -> "기록 감상";
-          case "S09" -> "함께 듣기";
+          case "S09" -> "파트별 음량";
           case "S10" -> "곡 관리";
           case "S11" -> "악보·출력";
           case "S12" -> "설정·계정";
@@ -731,15 +731,18 @@ public final class MMM extends JFrame {
           JPanel p = Theme.page("S04", "곡 보관함", service.user() + " 님의 소리가 한 주씩 쌓이는 곳");
           JTabbedPane tabs = new JTabbedPane();
           tabs.addTab("개인 곡", songList(songs, false));
-          tabs.addTab(service.remote() ? "공동 곡 · 원격" : "공동 곡 · 로컬 모의", songList(songs, true));
+          tabs.addTab("함께 곡", songList(songs, true));
           tabs.setSelectedIndex(libraryTab);
           tabs.addChangeListener(e->libraryTab=tabs.getSelectedIndex());
+          JPanel libraryActions = Theme.row(
+              Theme.secondary("새 곡 만들기", this::createDialog),
+              Theme.button("초대 코드로 참여", () -> inviteDialog(null)));
+          libraryActions.setName("library-actions");
+          JPanel libraryTop = new JPanel(new BorderLayout());
+          libraryTop.setBorder(new EmptyBorder(0, 0, 8, 0));
+          libraryTop.add(libraryActions, BorderLayout.EAST);
+          p.add(libraryTop, BorderLayout.NORTH);
           p.add(tabs);
-          p.add(
-              Theme.row(
-                  Theme.secondary("새 곡 만들기", this::createDialog),
-                  Theme.button("초대 코드로 참여", () -> inviteDialog(null))),
-              BorderLayout.SOUTH);
           show("S04", p);
         });
   }
@@ -796,7 +799,11 @@ public final class MMM extends JFrame {
     list.addMouseListener(
         new MouseAdapter() {
           public void mouseClicked(MouseEvent event) {
-            if (event.getClickCount() == 2) openSong.run();
+            int at = list.locationToIndex(event.getPoint());
+            if (at >= 0 && list.getCellBounds(at, at).contains(event.getPoint())) {
+              list.setSelectedIndex(at);
+              openSong.run();
+            }
           }
         });
     list.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "open-song");
@@ -811,22 +818,12 @@ public final class MMM extends JFrame {
     JScrollPane songsScroll = new JScrollPane(list);
     songsScroll.setBorder(null);
     p.add(songsScroll);
-    p.add(
-        Theme.row(
-            Theme.button(
-                "선택한 곡 열기",
-                () -> {
-                  if (list.getSelectedValue() != null) {
-                    current = list.getSelectedValue();
-                    week = Model.monday(service.today());
-                    week();
-                  }
-                }),
-            new JLabel(
-                songs.stream().noneMatch(s -> s.shared() == shared)
-                    ? "아직 곡이 없어요. 첫 곡을 만들어 보세요."
-                    : "개인과 공동 기록은 곡별로 보관됩니다.")),
-        BorderLayout.SOUTH);
+    JLabel hint = new JLabel(
+        songs.stream().noneMatch(s -> s.shared() == shared)
+            ? "아직 곡이 없어요. 오른쪽 위 '새 곡 만들기'로 첫 곡을 만들어 보세요."
+            : "곡을 누르면 바로 열려요 · 개인 곡과 함께 곡은 따로 보관돼요.");
+    hint.setForeground(Theme.MUTED);
+    p.add(hint, BorderLayout.SOUTH);
     return p;
   }
 
@@ -1168,13 +1165,13 @@ public final class MMM extends JFrame {
     invite.setEnabled(owner && current.shared());
     JButton leave =
         Theme.button(
-            "공동곡 탈퇴",
+            "함께 곡 탈퇴",
             () -> {
               Object[] options = {"취소", "탈퇴"};
               if (JOptionPane.showOptionDialog(
                       this,
                       "이 곡의 접근 권한을 내려놓습니다. 기존 소리 기록은 곡에 남습니다.",
-                      "D05 · 공동곡 탈퇴",
+                      "D05 · 함께 곡 탈퇴",
                       JOptionPane.DEFAULT_OPTION,
                       JOptionPane.WARNING_MESSAGE,
                       null,
@@ -1307,7 +1304,7 @@ public final class MMM extends JFrame {
 
   private void createDialog() {
     JTextField name = new JTextField(24);
-    JRadioButton personal = new JRadioButton("개인", true), shared = new JRadioButton(service.remote() ? "공동 · 원격" : "공동 · 로컬 모의");
+    JRadioButton personal = new JRadioButton("개인", true), shared = new JRadioButton("함께 곡");
     ButtonGroup group = new ButtonGroup();
     group.add(personal);
     group.add(shared);
@@ -1329,7 +1326,7 @@ public final class MMM extends JFrame {
                     : "한 마디 약 "
                         + String.format(java.util.Locale.ROOT, "%.1f", 240.0 / (int) bpm.getValue())
                         + "초 · "
-                        + (shared.isSelected() ? "공동곡" : "개인곡"));
+                        + (shared.isSelected() ? "함께 곡" : "개인 곡"));
     name.getDocument()
         .addDocumentListener(
             new DocumentListener() {
@@ -1377,7 +1374,7 @@ public final class MMM extends JFrame {
             JTextField code = new JTextField(value, 28);
             code.setEditable(false);
             JPanel p = Theme.column();
-            p.add(new JLabel((service.remote() ? "이 서버의 공동 곡에 초대 · " : "같은 기기의 로컬 초대 · ") + "발급일부터 7일간 유효"));
+            p.add(new JLabel((service.remote() ? "이 곡에 초대 · " : "같은 기기의 로컬 초대 · ") + "발급일부터 7일간 유효"));
             p.add(code);
             if (service.repository instanceof RemoteRepository remote) {
               JTextField serverAddress = new JTextField(remote.endpoint(),42);

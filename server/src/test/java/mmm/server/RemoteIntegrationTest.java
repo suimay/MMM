@@ -234,7 +234,7 @@ class RemoteIntegrationTest {
           javax.swing.AbstractButton reload=SwingProbe.button(boards[0],"새로고침"),diary=SwingProbe.button(boards[0],"소리 일기장");
           java.awt.Rectangle reloadBounds=javax.swing.SwingUtilities.convertRectangle(reload.getParent(),reload.getBounds(),windows[0]);
           java.awt.Rectangle diaryBounds=javax.swing.SwingUtilities.convertRectangle(diary.getParent(),diary.getBounds(),windows[0]);
-          assertTrue(reloadBounds.x+reloadBounds.width<=diaryBounds.x,"Automatic status and writing actions must not overlap");
+          assertFalse(reloadBounds.intersects(diaryBounds),"Automatic status and writing actions must not overlap");
           SwingProbe.capture(windows[0],"room-auto-sync-minimum");
           windows[0].setSize(1280,880);windows[0].validate();SwingProbe.capture(windows[0],"room-auto-sync");
         });
