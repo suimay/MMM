@@ -7,7 +7,7 @@ import java.util.function.*;
 import javax.swing.*;
 
 /** An octave-paged MIDI keyboard; mouse and typing share note ownership. */
-public final class Piano extends JPanel {
+public final class Piano extends JPanel implements KeyPlayable {
   private static final int[] SHARPS = {1,3,6,8,10};
   private static final String WHITE_SHORTCUTS = "ASDFGHJK", BLACK_SHORTCUTS = "WETYU";
   private final Map<Integer, Integer> held = new HashMap<>();
@@ -32,22 +32,11 @@ public final class Piano extends JPanel {
         new KeyAdapter() {
           public void keyPressed(KeyEvent e) {
             if (e.isControlDown() || e.isMetaDown() || e.isAltDown()) return;
-            int i = WHITE_SHORTCUTS.indexOf(e.getKeyCode()), sharp = BLACK_SHORTCUTS.indexOf(e.getKeyCode());
-            int p = i >= 0 ? pitch(i) : sharp >= 0 ? sharpPitch(sharp) : -1;
-            if (p >= 0 && allowed(p) && !held.containsKey(e.getKeyCode())) {
-              boolean already = down(p);
-              held.put(e.getKeyCode(), p);
-              if (!already) press.accept(p);
-              repaint();
-            }
+            keyDown(e.getKeyCode());
           }
 
           public void keyReleased(KeyEvent e) {
-            Integer p = held.remove(e.getKeyCode());
-            if (p != null) {
-              if (!down(p)) release.accept(p);
-              repaint();
-            }
+            keyUp(e.getKeyCode());
           }
         });
     addMouseListener(
@@ -82,6 +71,29 @@ public final class Piano extends JPanel {
     bind("LEFT","lower-octave",()->shiftOctave(-1));
     bind("RIGHT","higher-octave",()->shiftOctave(1));
     bind("HOME","default-range",this::resetRange);
+  }
+
+  @Override public boolean playsKey(int code) {
+    return code >= 'A' && code <= 'Z' && (WHITE_SHORTCUTS.indexOf(code) >= 0 || BLACK_SHORTCUTS.indexOf(code) >= 0);
+  }
+  @Override public boolean keyDown(int code) {
+    if (!playsKey(code)) return false;
+    int i = WHITE_SHORTCUTS.indexOf(code), sharp = BLACK_SHORTCUTS.indexOf(code);
+    int p = i >= 0 ? pitch(i) : sharpPitch(sharp);
+    if (allowed(p) && !held.containsKey(code)) {
+      boolean already = down(p);
+      held.put(code, p);
+      if (!already) press.accept(p);
+      repaint();
+    }
+    return true;
+  }
+  @Override public boolean keyUp(int code) {
+    Integer p = held.remove(code);
+    if (p == null) return false;
+    if (!down(p)) release.accept(p);
+    repaint();
+    return true;
   }
 
   private void bind(String key,String name,Runnable action) {
