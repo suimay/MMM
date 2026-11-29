@@ -10,16 +10,17 @@ public final class DrumKit extends PlayableSurface {
   public static final int[] PITCHES={36,38,42,46,48,45,41,49,51};
   public static final String[] NAMES={"킥","스네어","닫힌 하이햇","열린 하이햇","하이 탐","미드 탐","플로어 탐","크래시","라이드"};
   private static final String KEYS="ASDFGHJKL";
-  /** Hit area in a 1000×380 front-view stage; drums are their shell, cymbals a generous band around the plate. */
+  /** Hit area in a compact 820×380 front-view stage; drums are their shell, cymbals a generous band around the plate. */
+  private static final double STAGE=820;
   private record Piece(int pitch,String name,String shortcut,double x,double y,double w,double h,boolean cymbal) {
     Shape shape(){return cymbal||pitch==36?new Ellipse2D.Double(x,y,w,h):new RoundRectangle2D.Double(x,y,w,h,18,18);}
   }
   private static final Piece[] PIECES={
-      new Piece(49,"크래시","K",45,16,240,64,true),new Piece(51,"라이드","L",620,26,236,64,true),
-      new Piece(42,"하이햇","D / F",842,126,154,70,true),
-      new Piece(41,"플로어 탐","J",34,176,176,156,false),new Piece(38,"스네어","S",636,204,160,80,false),
-      new Piece(48,"하이 탐","G",298,90,136,100,false),new Piece(45,"미드 탐","H",468,90,146,106,false),
-      new Piece(36,"킥","A",347,154,216,216,false)};
+      new Piece(49,"크래시","K",44,16,216,62,true),new Piece(51,"라이드","L",496,26,210,62,true),
+      new Piece(42,"하이햇","D / F",668,130,142,66,true),
+      new Piece(41,"플로어 탐","J",66,186,158,146,false),new Piece(38,"스네어","S",520,206,140,74,false),
+      new Piece(48,"하이 탐","G",250,96,126,92,false),new Piece(45,"미드 탐","H",386,96,132,96,false),
+      new Piece(36,"킥","A",279,160,208,208,false)};
   public DrumKit(Consumer<int[]> press,Consumer<int[]> release) {
     super(press,release);setLayout(new BorderLayout());setBackground(Theme.PAPER);
     getAccessibleContext().setAccessibleName("드럼 키트 연주");
@@ -28,8 +29,8 @@ public final class DrumKit extends PlayableSurface {
     JLabel hint=Theme.muted("A 킥 · S 스네어 · D/F 하이햇 · G/H/J 탐 · K/L 심벌");hint.setForeground(Theme.MUTED);heading.add(hint,BorderLayout.EAST);add(heading,BorderLayout.NORTH);
   }
   public static String noteName(int pitch){for(int i=0;i<PITCHES.length;i++)if(PITCHES[i]==pitch)return NAMES[i];return "타악기 "+pitch;}
-  private double scale(){return Math.max(.01,Math.min((getWidth()-24)/1000.0,(getHeight()-54)/380.0));}
-  private double left(){return (getWidth()-1000*scale())/2;}
+  private double scale(){return Math.max(.01,Math.min((getWidth()-24)/STAGE,(getHeight()-54)/380.0));}
+  private double left(){return (getWidth()-STAGE*scale())/2;}
   @Override protected int[] notesAt(Point point) {
     double x=(point.x-left())/scale(),y=(point.y-48)/scale();
     for(int i=PIECES.length-1;i>=0;i--)if(PIECES[i].shape().contains(x,y))
@@ -144,15 +145,15 @@ public final class DrumKit extends PlayableSurface {
     super.paintComponent(raw);Graphics2D g=Theme.graphics(raw);
     Theme.surface(g,3,2,getWidth()-8,getHeight()-9,22,false,false);
     double scale=scale();g.translate(left(),48);g.scale(scale,scale);
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(500,FLOOR),520f,new float[]{0f,1f},new Color[]{new Color(0,0,0,46),new Color(0,0,0,0)}));
-    g.fill(new Ellipse2D.Double(-20,FLOOR-30,1040,60));
+    g.setPaint(new RadialGradientPaint(new Point2D.Double(STAGE/2,FLOOR),(float)(STAGE*.55),new float[]{0f,1f},new Color[]{new Color(0,0,0,46),new Color(0,0,0,0)}));
+    g.fill(new Ellipse2D.Double(-20,FLOOR-30,STAGE+40,60));
     Piece crash=piece(49),ride=piece(51),hat=piece(42),floor=piece(41),snare=piece(38),high=piece(48),mid=piece(45),kick=piece(36);
     // Stands behind everything.
     tripod(g,crash.x+crash.w*.5,crash.y+crash.h*.5,58);
-    tripod(g,ride.x+ride.w*.5,ride.y+ride.h*.5,58);
-    double hx=hat.x+hat.w/2;tripod(g,hx,hat.y+20,54);
+    tripod(g,ride.x+ride.w*.5,ride.y+ride.h*.5,44);
+    double hx=hat.x+hat.w/2;tripod(g,hx,hat.y+20,46);
     g.setColor(RUBBER);g.fill(new RoundRectangle2D.Double(hx-16,FLOOR-30,32,30,8,8)); // hi-hat pedal
-    tube(g,snare.x+snare.w/2,snare.y+snare.h-6,snare.x+snare.w/2,FLOOR-58,4f);tripod(g,snare.x+snare.w/2,FLOOR-60,46);
+    tube(g,snare.x+snare.w/2,snare.y+snare.h-6,snare.x+snare.w/2,FLOOR-58,4f);tripod(g,snare.x+snare.w/2,FLOOR-60,40);
     // Floor tom legs.
     for(double fx:new double[]{floor.x+10,floor.x+floor.w-10})tube(g,fx,floor.y+floor.h*.45,fx+(fx<floor.x+floor.w/2?-14:14),FLOOR,3.6f);
     for(double fx:new double[]{floor.x-4,floor.x+floor.w+4})foot(g,fx+(fx<floor.x+floor.w/2?-10:10),FLOOR);
