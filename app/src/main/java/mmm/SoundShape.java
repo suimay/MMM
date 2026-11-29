@@ -29,11 +29,11 @@ public final class SoundShape {
   private static final Material GLASS = new Material(rgb(0xF8F2FF), rgb(0xC3B9EE),
       rgb(0xA0CBEF), rgb(0xB49BEF), rgb(0xFFF7EF), rgb(0x8175B5), .33f, .76f, .48f);
   private static final Material VELVET = new Material(rgb(0xBFCFF5), rgb(0x42467F),
-      rgb(0x4866C0), rgb(0xBC8AE5), rgb(0xD7F0F0), rgb(0x414C83), .24f, .78f, .46f);
+      rgb(0x4866C0), rgb(0xBC8AE5), rgb(0xD7F0F0), rgb(0x414C83), .24f, .78f, .32f);
   private static final Material AMBER = new Material(rgb(0xFFE7CE), rgb(0xE48A9B),
       rgb(0xFF955E), rgb(0xCC86D4), rgb(0xFFF4BD), rgb(0xB2687A), .22f, .87f, .62f);
-  private static final Material CITRUS = new Material(rgb(0xFFF3C5), rgb(0xF0B0AB),
-      rgb(0xFF9955), rgb(0xF19BC9), rgb(0xFFFFE9), rgb(0xB47F64), .13f, .78f, .34f);
+  private static final Material CITRUS = new Material(rgb(0xFFF8D4), rgb(0xEFD78C),
+      rgb(0xFFDA60), rgb(0xFFA786), rgb(0xFFFFED), rgb(0x9B884D), .18f, .82f, .24f);
   private static Material material(int program) {
     return switch (timbre(program)) {
       case KEYS -> OPAL; case BELL -> GLASS; case BASS -> VELVET;
@@ -83,10 +83,12 @@ public final class SoundShape {
     Shape clip=g.getClip();g.clip(shape);
     g.setPaint(new GradientPaint((float)b.getMinX(),(float)b.getMinY(),m.paper(),
         (float)b.getMaxX(),(float)b.getMaxY(),m.shade()));g.fill(b);
-    light(g,b,m.body(),m.bodyX(),.70f,.86f,215);
-    light(g,b,m.ribbon(),m.ribbonX(),.38f,.69f,195);
+    boolean percussion=timbre(program)==Timbre.DRUMS;
+    light(g,b,m.body(),m.bodyX(),.70f,percussion?.62f:.86f,215);
+    light(g,b,m.ribbon(),m.ribbonX(),.38f,percussion?.42f:.69f,percussion?150:195);
     light(g,b,m.light(),.29f,.10f,m.lightRadius(),sounding?255:225);
-    light(g,b,Color.WHITE,.73f,.02f,.48f,sounding?205:110);
+    if(percussion) light(g,b,m.light(),.24f,.30f,.15f,sounding?255:230);
+    else light(g,b,Color.WHITE,.73f,.02f,.48f,sounding?205:110);
     g.setClip(clip);
     g.setStroke(new BasicStroke(.8f));g.setColor(alpha(m.edge(),125));g.draw(shape);
     if(sounding){
