@@ -42,13 +42,13 @@ public final class SharedWeekPanel extends JPanel {
     title.add(Theme.label(song.name(), 26));
     title.add(
         Theme.muted(
-            "함께하는 곡 · "
+            "함께 곡 · "
                 + week
                 + " — "
                 + week.plusDays(6)
                 + " · 공통 "
                 + song.bpm()
-                + " BPM · " + (app.service.remote() ? "원격 공동 기록" : "로컬 모의")));
+                + " BPM"));
     heading.add(title);
     heading.add(
         Theme.row(
@@ -57,26 +57,24 @@ public final class SharedWeekPanel extends JPanel {
         BorderLayout.EAST);
     add(heading, BorderLayout.NORTH);
     JPanel body = new JPanel(new BorderLayout(8, 12));
-    JPanel weekTools = new JPanel(new BorderLayout(20, 0));
+    JPanel weekTools = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    JPanel recordActions = Theme.row(
+        Theme.primary("내 오늘 기록", () -> {
+          Phrase own = EnsembleData.find(records, app.service.user(), app.service.today());
+          app.edit(own, app.service.today());
+        }),
+        Theme.button("소리 일기장", () -> app.showJournal(records)));
+    recordActions.setName("shared-record-actions");
     JPanel weekNavigation = Theme.row(
             Theme.muted("주간"),
             Theme.button("← 지난주", () -> app.moveWeek(-1)),
             Theme.button("이번 주", () -> app.moveWeek(0)),
-            Theme.button("다음주 →", () -> app.moveWeek(1)));
+            Theme.button("다음주 →", () -> app.moveWeek(1)),
+            Theme.button("새로고침", app::week));
     weekNavigation.setName("shared-week-navigation");
-    JPanel refresh = Theme.row(Theme.button("새로고침", app::week));
-    JPanel calendarTools = new JPanel(new BorderLayout(16, 0));
-    calendarTools.add(weekNavigation, BorderLayout.WEST);
-    calendarTools.add(refresh, BorderLayout.EAST);
-    weekTools.add(calendarTools, BorderLayout.WEST);
-    JPanel recordActions = Theme.row(
-        Theme.button("소리 일기장", () -> app.showJournal(records)),
-        Theme.primary("내 오늘 기록", () -> {
-          Phrase own = EnsembleData.find(records, app.service.user(), app.service.today());
-          app.edit(own, app.service.today());
-        }));
-    recordActions.setName("shared-record-actions");
-    weekTools.add(recordActions, BorderLayout.EAST);
+    weekTools.add(recordActions);
+    weekTools.add(Box.createHorizontalStrut(24));
+    weekTools.add(weekNavigation);
     body.add(weekTools, BorderLayout.NORTH);
     table = new JTable(new BoardModel());
     table.setName("participant-week-table");
@@ -173,7 +171,7 @@ public final class SharedWeekPanel extends JPanel {
     JPanel board = new JPanel(new BorderLayout(0, 7));
     dayBar = new DayPlaybackBar(week, app.service.today(), this::playDay);
     JPanel dayHeading = new JPanel(new BorderLayout(8, 4));
-    dayHeading.add(Theme.muted("요일 ▶ · 하루 합주    /    참여자 ▶ · 한 주 듣기    /    날짜 칸 · 기록 선택"), BorderLayout.NORTH);
+    dayHeading.add(Theme.muted("▶ 요일 = 그날 합주 · 이름 아래 ▶ = 한 주 듣기 · 칸을 누르면 오른쪽에서 확인"), BorderLayout.NORTH);
     dayHeading.add(dayBar);
     board.add(dayHeading, BorderLayout.NORTH);
     board.add(split);
