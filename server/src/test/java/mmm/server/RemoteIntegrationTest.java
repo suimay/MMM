@@ -85,6 +85,195 @@ class RemoteIntegrationTest {
   @BeforeEach void reset(){db.execute("TRUNCATE app_users CASCADE");clock.instant=NOON;}
   @AfterAll void close() throws Exception {POSTGRES.close();}
 
+  @Test void invitationReturnsExactRoomAndSnapshotReadsOnlyViewedWeek() throws Exception {
+    MusicService owner=client("roomowner"),guest=client("roomguest");
+    Song other=owner.create("다른 공동 곡",true,90,0);
+    Song target=owner.create("바로 들어갈 곡",true,90,24);
+    assertThrows(IOException.class,()->guest.sharedWeek(target.id(),DAY));
+    Song joined=guest.join("  "+owner.invite(target.id()).toLowerCase(Locale.ROOT)+"  ");
+    assertEquals(target.id(),joined.id());assertNotEquals(other.id(),joined.id());
+    assertTrue(joined.members().contains(guest.user()));
+    owner.save(draft(target.id(),owner.user(),0,"첫 주"));
+    LocalDate next=DAY.plusWeeks(1);clock.instant=NOON.plus(Duration.ofDays(7));
+    owner.login(owner.user(),"test1234".toCharArray());guest.login(guest.user(),"test1234".toCharArray());
+    owner.save(new Phrase(target.id(),owner.user(),next,0,90,24,"둘째 주",List.of(new NoteEvent(0,480,64,80))));
+    MusicService.SharedWeekSnapshot first=guest.sharedWeek(target.id(),DAY);
+    MusicService.SharedWeekSnapshot second=guest.sharedWeek(target.id(),next);
+    assertEquals(2,first.members().size());assertEquals(1,first.records().size());
+    assertEquals(DAY,first.records().getFirst().date());assertEquals(next,second.records().getFirst().date());
+    assertEquals(2,guest.phrases(target.id()).size(),"Full history remains available outside automatic week refresh");
+    assertThrows(UnsupportedOperationException.class,()->first.records().clear());
+  }
+
+  @FunctionalInterface interface RoomCondition {boolean ready() throws Exception;}
+  private void awaitRoom(String message,RoomCondition condition) throws Exception {
+    long deadline=System.nanoTime()+10_000_000_000L;
+    do {
+      AtomicBoolean ready=new AtomicBoolean();SwingProbe.edt(()->ready.set(condition.ready()));
+      if(ready.get())return;
+      Thread.sleep(40);
+    } while(System.nanoTime()<deadline);
+    fail(message);
+  }
+
+  /** Fault injection wraps real Spring Boot requests, not a replacement repository. */
+  final class RoomProxy implements AutoCloseable {
+    final HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    final ExecutorService workers=Executors.newVirtualThreadPerTaskExecutor();
+    final AtomicBoolean offline=new AtomicBoolean(),hold=new AtomicBoolean();
+    final CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
+    final AtomicInteger heldRequests=new AtomicInteger();
+    RoomProxy() throws IOException {
+      server.setExecutor(workers);
+      server.createContext("/",exchange->{
+        try {
+          if(offline.get()) {
+            byte[] error="{\"code\":\"STORAGE_UNAVAILABLE\",\"message\":\"test disconnect\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(503,error.length);exchange.getResponseBody().write(error);return;
+          }
+          if(hold.get()&&exchange.getRequestURI().getPath().endsWith("/records")) {
+            heldRequests.incrementAndGet();entered.countDown();release.await(10,TimeUnit.SECONDS);
+          }
+          byte[] body=exchange.getRequestBody().readAllBytes();
+          HttpRequest.Builder request=HttpRequest.newBuilder(URI.create(url()+exchange.getRequestURI())).timeout(Duration.ofSeconds(15))
+              .method(exchange.getRequestMethod(),body.length==0?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofByteArray(body));
+          for(String header:List.of("Authorization","Content-Type"))
+            if(exchange.getRequestHeaders().getFirst(header)!=null)request.header(header,exchange.getRequestHeaders().getFirst(header));
+          HttpResponse<byte[]> response=http.send(request.build(),HttpResponse.BodyHandlers.ofByteArray());
+          exchange.getResponseHeaders().set("Content-Type","application/json");
+          response.headers().firstValue("X-MMM-Today").ifPresent(day->exchange.getResponseHeaders().set("X-MMM-Today",day));
+          exchange.sendResponseHeaders(response.statusCode(),response.statusCode()==204?-1:response.body().length);
+          if(response.statusCode()!=204)exchange.getResponseBody().write(response.body());
+        } catch(Exception ignored) {
+          try {exchange.sendResponseHeaders(502,-1);}catch(IOException closed) {}
+        } finally {exchange.close();}
+      });server.start();
+    }
+    URI endpoint(){return URI.create("http://127.0.0.1:"+server.getAddress().getPort());}
+    public void close(){release.countDown();server.stop(0);workers.close();}
+  }
+
+  @Test @Timeout(90) void sharedRoomInvitationAndAutomaticUpdatesPreserveTheVisibleBoard() throws Exception {
+    Assumptions.assumeTrue(Boolean.getBoolean("mmm.gui.tests"),"Run with -Dmmm.gui.tests=true on a desktop");
+    MusicService owner=client("roomowner"),guest=client("roomguest"),late=client("roomlate");
+    owner.create("다른 방",true,90,0);
+    Song room=owner.create("자동으로 함께",true,90,0);
+    Phrase first=owner.save(draft(room.id(),owner.user(),0,"먼저 저장"));
+    String invitation=owner.invite(room.id());
+    MMM[] windows=new MMM[2];SharedWeekPanel[] boards=new SharedWeekPanel[2];
+    javax.swing.Timer[] submit=new javax.swing.Timer[1];AtomicReference<Throwable> dialogFailure=new AtomicReference<>();
+    try(RoomProxy proxy=new RoomProxy()) {
+      MusicService hostView=new MusicService(new RemoteRepository(proxy.endpoint()),clock,false);
+      hostView.login(owner.user(),"test1234".toCharArray());
+      try {
+        SwingProbe.edt(()->{
+          Theme.install();
+          windows[0]=new MMM(hostView,java.nio.file.Files.createTempDirectory("mmm-room-host-"));
+          windows[1]=new MMM(guest,java.nio.file.Files.createTempDirectory("mmm-room-guest-"));
+        });
+        SwingProbe.idle(windows[0]);SwingProbe.idle(windows[1]);
+        SwingProbe.edt(()->{
+          SwingProbe.set(windows[0],"current",room);SwingProbe.set(windows[0],"week",DAY);windows[0].week();
+          SwingProbe.invoke(windows[1],"library",new Class<?>[]{});
+        });
+        SwingProbe.idle(windows[0]);SwingProbe.idle(windows[1]);
+        SwingProbe.edt(()->{
+          boards[0]=SwingProbe.find(windows[0],SharedWeekPanel.class);
+          boards[0].selectRecord(owner.user(),DAY);boards[0].inspector.selectNote(0);
+          assertEquals(1,boards[0].table.getRowCount());
+          submit[0]=new javax.swing.Timer(30,event->{
+            for(java.awt.Window window:java.awt.Window.getWindows())if(window instanceof javax.swing.JDialog dialog
+                &&dialog.isVisible()&&dialog.getTitle().equals("D02 · 초대 참여")) {
+              submit[0].stop();
+              try {
+                javax.swing.JTextField code=SwingProbe.find(dialog,javax.swing.JTextField.class);
+                assertEquals("invite-code-input",code.getName());
+                code.setText("  "+invitation.toLowerCase(Locale.ROOT)+"  ");
+                SwingProbe.button(dialog,"확인").doClick();
+              } catch(Throwable error){dialogFailure.set(error);dialog.dispose();}
+              break;
+            }
+          });submit[0].start();
+          SwingProbe.button(windows[1],"초대 코드로 참여").doClick();
+        });
+        SwingProbe.idle(windows[1]);assertNull(dialogFailure.get());
+        SwingProbe.edt(()->{
+          assertEquals("S08",SwingProbe.field(windows[1],"screen"),"Invite must enter the room directly");
+          assertEquals(room.id(),((Song)SwingProbe.field(windows[1],"current")).id());
+          assertEquals(guest.user(),SwingProbe.field(windows[1],"selectedAuthor"));
+          boards[1]=SwingProbe.find(windows[1],SharedWeekPanel.class);
+          assertEquals(2,boards[1].table.getRowCount());
+        });
+        awaitRoom("Host should see the invited member without refresh",()->boards[0].table.getRowCount()==2);
+        SwingProbe.edt(()->{
+          assertSame(boards[0],SwingProbe.find(windows[0],SharedWeekPanel.class));
+          assertEquals(0,boards[0].inspector.canvas.inspected,"Unchanged inspected note survives a join");
+          boards[0].playMemberWeek();windows[0].midi.pauseResume();assertTrue(windows[0].midi.paused());
+        });
+        Object playing=SwingProbe.field(windows[0].midi,"playbackParts");
+        guest.save(draft(room.id(),guest.user(),0,"같이 저장"));
+        awaitRoom("New recording should appear without refresh",()->{
+          for(int row=0;row<boards[0].table.getRowCount();row++)
+            if(((EnsembleData.Member)boards[0].table.getValueAt(row,0)).id().equals(guest.user()))
+              return boards[0].table.getValueAt(row,1) instanceof Phrase p&&p.memo().equals("같이 저장");
+          return false;
+        });
+        late.join(invitation);
+        awaitRoom("Both open rooms should show a new participant",()->boards[0].table.getRowCount()==3&&boards[1].table.getRowCount()==3);
+        SwingProbe.edt(()->{
+          assertTrue(windows[0].midi.paused());assertSame(playing,SwingProbe.field(windows[0].midi,"playbackParts"));
+          assertEquals(0,boards[0].inspector.canvas.inspected);
+          assertFalse(((javax.swing.JPanel)SwingProbe.field(windows[0],"glass")).isVisible());
+          windows[0].setSize(1000,720);windows[0].validate();
+          for(String label:List.of("새로고침","내 오늘 기록","소리 일기장","▶ 이번 주 전체 듣기")) {
+            javax.swing.AbstractButton action=SwingProbe.button(boards[0],label);
+            assertNotNull(action,label);
+            java.awt.Rectangle bounds=javax.swing.SwingUtilities.convertRectangle(action.getParent(),action.getBounds(),windows[0]);
+            assertTrue(bounds.x>=0&&bounds.x+bounds.width<=windows[0].getWidth(),label+" fits at minimum width");
+          }
+          javax.swing.AbstractButton reload=SwingProbe.button(boards[0],"새로고침"),diary=SwingProbe.button(boards[0],"소리 일기장");
+          java.awt.Rectangle reloadBounds=javax.swing.SwingUtilities.convertRectangle(reload.getParent(),reload.getBounds(),windows[0]);
+          java.awt.Rectangle diaryBounds=javax.swing.SwingUtilities.convertRectangle(diary.getParent(),diary.getBounds(),windows[0]);
+          assertFalse(reloadBounds.intersects(diaryBounds),"Automatic status and writing actions must not overlap");
+          SwingProbe.capture(windows[0],"room-auto-sync-minimum");
+          windows[0].setSize(1280,880);windows[0].validate();SwingProbe.capture(windows[0],"room-auto-sync");
+        });
+        owner.save(draft(room.id(),owner.user(),first.version(),"수정도 자동"));
+        awaitRoom("Selected recording revision should update in place",()->boards[0].inspector.record().version()==2);
+        SwingProbe.edt(()->assertEquals(0,boards[0].inspector.canvas.inspected,"Existing sound selection survives a memo revision"));
+        owner.updateSong(room,"새 이름도 자동",90,0);
+        awaitRoom("Room metadata should update without replacing the board",()->((Song)SwingProbe.field(windows[0],"current")).name().equals("새 이름도 자동"));
+        SwingProbe.edt(()->boards[0].selectRecord(late.user(),DAY));late.leave(room.id());
+        awaitRoom("Leaving members disappear and selection falls back safely",()->boards[0].table.getRowCount()==2&&owner.user().equals(SwingProbe.field(windows[0],"selectedAuthor")));
+        proxy.offline.set(true);
+        awaitRoom("Network failure should show a quiet retry state",()->((javax.swing.JLabel)SwingProbe.field(boards[0],"syncStatus")).getText().equals("재연결 중"));
+        SwingProbe.edt(()->{
+          assertEquals(2,boards[0].table.getRowCount());assertEquals("수정도 자동",boards[0].inspector.record().memo());
+          assertFalse((boolean)SwingProbe.field(windows[0],"busy"));
+        });
+        proxy.offline.set(false);
+        awaitRoom("Connection should recover automatically",()->((javax.swing.JLabel)SwingProbe.field(boards[0],"syncStatus")).getText().equals("자동 갱신"));
+        proxy.hold.set(true);assertTrue(proxy.entered.await(8,TimeUnit.SECONDS));
+        Thread.sleep(2300);assertEquals(1,proxy.heldRequests.get(),"Only one background snapshot may be in flight");
+        SwingProbe.edt(()->{
+          SwingProbe.invoke(windows[0],"help",new Class<?>[]{});
+          assertFalse(((javax.swing.Timer)SwingProbe.field(boards[0],"syncTimer")).isRunning());
+        });
+        proxy.release.countDown();Thread.sleep(150);
+        SwingProbe.edt(()->{
+          assertEquals("S13",SwingProbe.field(windows[0],"screen"),"Late responses must not reopen a room after navigation");
+          assertNull(SwingProbe.find(windows[0],SharedWeekPanel.class));
+        });
+      } finally {
+        proxy.release.countDown();
+        SwingProbe.edt(()->{
+          if(submit[0]!=null)submit[0].stop();
+          for(MMM window:windows)if(window!=null){window.stopSound();window.midi.close();window.dispose();}
+        });
+      }
+    }
+  }
+
   @Test void catalogChordPreservesRestsArticulationAndExpressionOverHttp() throws Exception {
     MusicService writer=client("chordwriter"),reader=client("chordreader");
     Song song=writer.create("화음 통합",true,90,24);

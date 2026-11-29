@@ -132,9 +132,18 @@ public final class RemoteRepository implements Repository {
     // Seven-day pages keep even 15 fully populated parts below the client response limit.
     while(!start.isAfter(serverToday)) {
       LocalDate end=start.plusDays(6).isAfter(serverToday)?serverToday:start.plusDays(6);
-      for(Object item:list(request("GET","/songs/"+id+"/records?from="+start+"&to="+end,null,true)))result.add(phrase(item));
+      result.addAll(phrases(id,start,end));
       start=end.plusDays(1);
     }
+    return List.copyOf(result);
+  }
+  /** One bounded week request for the visible shared board, regardless of song age. */
+  public List<Phrase> phrases(String id,LocalDate from,LocalDate to) throws IOException {
+    UUID.fromString(id);
+    if(to.isBefore(from)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>6)
+      throw new IllegalArgumentException("조회할 한 주의 날짜를 확인하세요.");
+    List<Phrase> result=new ArrayList<>();
+    for(Object item:list(request("GET","/songs/"+id+"/records?from="+from+"&to="+to,null,true)))result.add(phrase(item));
     return List.copyOf(result);
   }
   @Override public synchronized Phrase save(Phrase draft,int expected) throws IOException {
@@ -154,7 +163,7 @@ public final class RemoteRepository implements Repository {
   @Override public String invite(String id,String user,Instant ignored) throws IOException {
     actor(user);return string(object(request("POST","/songs/"+UUID.fromString(id)+"/invites",null,true)),"code");
   }
-  @Override public void redeem(String code,String user,Instant ignored) throws IOException {actor(user);song(request("POST","/invites/redeem",new Redeem(code),true));}
+  @Override public Song redeem(String code,String user,Instant ignored) throws IOException {actor(user);return song(request("POST","/invites/redeem",new Redeem(code),true));}
   @Override public Optional<Account> account(String id) throws IOException {throw new IOException("원격 인증 정보는 조회할 수 없습니다.");}
   @Override public void register(Account account) throws IOException {throw new IOException("원격 회원가입 API를 사용하세요.");}
   @Override public void createSong(Song song) throws IOException {throw new IOException("원격 곡 생성 API를 사용하세요.");}

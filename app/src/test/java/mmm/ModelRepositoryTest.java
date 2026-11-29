@@ -92,7 +92,8 @@ public final class ModelRepositoryTest {
     String invite = service.invite("together");
     service.login("new_user", "abcdefgh".toCharArray());
     rejects(() -> service.phrases("model-test"), "membership access");
-    service.join(invite);
+    Song joined=service.join(invite);
+    check(joined.id().equals("together")&&joined.members().contains("new_user"), "invite returns the joined room with current membership");
     check(service.songs().size() == 1, "join shared");
     rejects(() -> service.join(invite), "duplicate join");
     rejects(() -> service.join("EXPIRED-demo"), "expired mock");

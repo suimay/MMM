@@ -850,6 +850,25 @@ public final class MMM extends JFrame {
                     : new PersonalWeekPanel(this, current, records, week)));
   }
 
+  boolean canSyncSharedWeek(SharedWeekPanel panel) {
+    return !busy && service.remote() && service.user()!=null && isDisplayable()
+        && screen.equals("S08") && panel.isShowing() && panel.getParent()==cards;
+  }
+
+  void sharedWeekUpdated(SharedWeekPanel panel,Song song,List<EnsembleData.Member> members) {
+    if(!canSyncSharedWeek(panel)||current==null||!current.id().equals(song.id()))return;
+    current=song;currentMembers=List.copyOf(members);breadcrumb.setText(song.name());
+  }
+
+  void joinSharedSong(String code) {
+    work(()->service.join(code),joined->{
+      current=joined;
+      week=Model.monday(service.today());
+      selectedDay=service.today();selectedAuthor=service.user();libraryTab=1;
+      week();
+    });
+  }
+
   void showJournal(List<Phrase> records) {
     show("S14", new JournalPanel(this, current, records, currentMembers, week, this::week));
   }
@@ -1383,18 +1402,14 @@ public final class MMM extends JFrame {
       return;
     }
     JTextField code = new JTextField(28);
+    code.setName("invite-code-input");
     JPanel p = Theme.column();
     p.add(new JLabel(service.remote() ? "이 서버의 곡 소유자가 발급한 초대 코드를 입력하세요." : "소유자가 발급한 로컬 초대 코드를 입력하세요."));
     p.add(code);
     if (JOptionPane.showConfirmDialog(this, p, "D02 · 초대 참여", JOptionPane.OK_CANCEL_OPTION)
         == JOptionPane.OK_OPTION) {
       String value = code.getText().strip();
-      work(
-          () -> {
-            service.join(value);
-            return null;
-          },
-          v -> library());
+      joinSharedSong(value);
     }
   }
 

@@ -480,8 +480,8 @@ public final class LocalRepository implements Repository {
         });
   }
 
-  public void redeem(String code, String actor, Instant now) throws IOException {
-    transact(
+  public Song redeem(String code, String actor, Instant now) throws IOException {
+    return transact(
         true,
         p -> {
           String value = p.getProperty("invite." + code);
@@ -500,12 +500,10 @@ public final class LocalRepository implements Repository {
           if (!p.containsKey("user." + actor)) throw new IOException("로컬 계정이 없습니다.");
           Set<String> members = new HashSet<>(s.members());
           members.add(actor);
-          p.setProperty(
-              "song." + s.id(),
-              encode(
-                  new Song(
-                      s.id(), s.name(), s.owner(), s.shared(), s.bpm(), s.instrument(), members, s.version())));
-          return null;
+          Song joined = new Song(
+              s.id(), s.name(), s.owner(), s.shared(), s.bpm(), s.instrument(), members, s.version());
+          p.setProperty("song." + s.id(), encode(joined));
+          return joined;
         });
   }
 }
