@@ -37,6 +37,7 @@ public final class EditorPanel extends JPanel {
   public final LiveSoundView liveView;
   private JPanel stage, performances, keyboard;
   private final JButton performanceToggle=Theme.secondary("음 편집",this::togglePerformance);
+  private final JLabel viewLabel=Theme.muted("");
   private final JButton newTake=Theme.button("새로 연주",this::clear);
   private boolean performanceView=true;
   private final JPanel pitchControls=new JPanel(new CardLayout());
@@ -168,6 +169,10 @@ public final class EditorPanel extends JPanel {
     resetCursor();
     bpm = new JSpinner(new SpinnerNumberModel(base.bpm(), 40, 200, 1));
     bpm.setEnabled(!song.shared());
+    if (song.shared()) {
+      bpm.setToolTipText("함께 곡은 모두 같은 BPM을 써요");
+      ((JSpinner.DefaultEditor) bpm.getEditor()).getTextField().setDisabledTextColor(Theme.INK);
+    }
     MMM.selectInstrument(instrument,base.instrument());
     instrument.setRenderer(
         (list, value, index, selected, focus) -> {
@@ -220,7 +225,8 @@ public final class EditorPanel extends JPanel {
                 + "일 · "
                 + song.name()));
     heading.add(titles);
-    JButton more = Theme.button("더 보기 ···", () -> {});
+    JButton more = Theme.button("이 기록 ···", () -> {});
+    more.setToolTipText("다시 연주 · MIDI 내보내기 등 이 기록에 대한 작업");
     more.addActionListener(
         e -> {
           JPopupMenu menu = new JPopupMenu();
@@ -246,14 +252,17 @@ public final class EditorPanel extends JPanel {
     p.add(center);
     JPanel top = Theme.column();
     JPanel tools = new JPanel(new WrapLayout(8, 5));
+    JButton beforeAfter = Theme.button("처음 소리와 비교", this::compare);
+    beforeAfter.setToolTipText("편집하기 전의 원래 연주를 한 번 들어 보고 지금 소리와 비교해요");
     for (Component control : new Component[]{new JLabel("악기"), instrument, new JLabel("BPM"), bpm,
-        newTake, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
-    // The view switch (음 편집 ↔ 연주 화면) sits apart at the far right of the row.
-    JPanel toolRow = new JPanel(new BorderLayout());
-    toolRow.add(tools);
-    JPanel viewSwitch = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 5));
+        newTake, undo, redo, beforeAfter}) tools.add(control);
+    // The view switch (연주 화면 ↔ 음 편집) leads the row, next to the instrument it changes.
+    JPanel viewSwitch = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    viewSwitch.add(viewLabel);
     viewSwitch.add(performanceToggle);
-    toolRow.add(viewSwitch, BorderLayout.EAST);
+    JPanel toolRow = new JPanel(new BorderLayout(0, 4));
+    toolRow.add(viewSwitch, BorderLayout.NORTH);
+    toolRow.add(tools);
     top.add(toolRow);
     JPanel options =
         Theme.row(
@@ -673,7 +682,7 @@ public final class EditorPanel extends JPanel {
   private void updatePerformance() {
     if(stage==null || keyboard==null)return;
     int program=instrumentProgram();boolean special=program==33||program==24||program==Model.DRUMS;
-    keyboard.setVisible(!special);performanceToggle.setVisible(special);performanceToggle.setText(performanceView?"음 편집":"연주 화면");
+    keyboard.setVisible(!special);performanceToggle.setVisible(special);viewLabel.setVisible(special);if(performanceToggle.getParent()!=null)performanceToggle.getParent().setVisible(special);viewLabel.setText(performanceView?"지금은 연주 화면이에요 ·":"지금은 음 편집 화면이에요 ·");performanceToggle.setText(performanceView?"음 편집":"연주 화면");performanceToggle.setToolTipText(performanceView?"소리 덩어리를 눌러 길이와 세기를 다듬어요":"악기를 직접 눌러 연주해요");
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
     chordFinder.setEnabled(program != Model.DRUMS);
