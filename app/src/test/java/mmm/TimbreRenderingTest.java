@@ -1,6 +1,7 @@
 package mmm;
 
 import java.awt.*;
+import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -111,6 +112,35 @@ public final class TimbreRenderingTest {
     }
   }
 
+  private static void overlappingChordBoundaries() {
+    Shape[] chord = {
+        SoundShape.contour(35, 58, 240, 32),
+        SoundShape.contour(35, 78, 240, 32),
+        SoundShape.contour(35, 98, 240, 32)
+    };
+    Area union = new Area();
+    for (Shape shape : chord) union.add(new Area(shape));
+    BufferedImage individualNotes = draw(320, 160, g -> {
+      for (Shape shape : chord) SoundShape.paint(g, shape, false, false, false, 0);
+    });
+    BufferedImage mergedSilhouette = draw(320, 160,
+        g -> SoundShape.paint(g, union, false, false, false, 0));
+    // Ignore the outside edge: only boundaries between overlapping notes count.
+    Area interior = new Area(union);
+    interior.subtract(new Area(new BasicStroke(6f).createStrokedShape(union)));
+    int visibleBoundaryPixels = 0;
+    for (int y = 0; y < individualNotes.getHeight(); y++) {
+      for (int x = 0; x < individualNotes.getWidth(); x++) {
+        if (interior.contains(x + .5, y + .5)
+            && Math.abs(luminance(individualNotes.getRGB(x, y))
+                - luminance(mergedSilhouette.getRGB(x, y))) > 12)
+          visibleBoundaryPixels++;
+      }
+    }
+    check(visibleBoundaryPixels > 80,
+        "overlapping idle notes retain visible internal boundaries instead of one merged silhouette");
+  }
+
   private static void dynamicViews(List<NoteEvent> notes) {
     AtomicInteger program = new AtomicInteger(24);
     NoteCanvas canvas = new NoteCanvas(() -> notes, false, null, null);
@@ -166,6 +196,7 @@ public final class TimbreRenderingTest {
     SwingUtilities.invokeAndWait(() -> {
       profilesAndCompatibility(notes);
       selectionDuringPlayback();
+      overlappingChordBoundaries();
       dynamicViews(notes);
       for (int program : new int[]{0, 10, 12, 24, 33, 127, Model.DRUMS})
         draw(320, 160, g -> SoundShape.miniature(g, phrase.visualNotes(), 20, 20, 280, 110, program));

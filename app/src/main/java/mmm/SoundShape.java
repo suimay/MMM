@@ -56,6 +56,8 @@ public final class SoundShape {
     if(sounding) fill=new Color((int)(fill.getRed()*.90),
         (int)(fill.getGreen()*.90),(int)(fill.getBlue()*.90));
     g.setColor(fill);g.fill(shape);
+    // Keep individual chord tones readable where two solid fills overlap.
+    g.setStroke(new BasicStroke(.85f));g.setColor(fill.darker());g.draw(shape);
     if(sounding){
       g.setStroke(new BasicStroke(1.6f));g.setColor(Theme.ACCENT_INK);g.draw(shape);
     }
