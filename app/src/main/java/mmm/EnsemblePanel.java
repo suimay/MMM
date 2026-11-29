@@ -430,7 +430,7 @@ public final class EnsemblePanel extends JPanel {
               pos >= b * Model.BAR + n.start()
                   && pos < b * Model.BAR + n.start() + n.gateDuration()
                   && levels().get(member.id()) > 0;
-          SoundShape.paint(g, shape, false, active, levels().get(member.id()) == 0);
+          SoundShape.paint(g, shape, false, active, levels().get(member.id()) == 0, phrase.instrument());
         }
         if (!whole.isSelected()) {
           g.drawString(

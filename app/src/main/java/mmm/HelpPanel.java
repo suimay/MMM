@@ -540,7 +540,8 @@ public final class HelpPanel extends JPanel {
         text(g, new String[]{"첫째 날", "둘째 날", "셋째 날"}[day], x + 15, 29, 13, true);
         for (int row = 0; row < 3; row++) {
           int yy = 67 + row * 65;
-          SoundShape.miniature(g, samples.get(day * 3 + row).phrase().notes(), x + 14, yy - 18, column - 32, 42);
+          Phrase phrase = samples.get(day * 3 + row).phrase();
+          SoundShape.miniature(g, phrase.notes(), x + 14, yy - 18, column - 32, 42, phrase.instrument());
         }
         if (day == active) {
           int playhead = x + 14 + (int)((tick % Model.BAR) * (column - 32) / Model.BAR);

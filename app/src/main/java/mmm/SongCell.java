@@ -33,7 +33,7 @@ public final class SongCell extends JPanel implements ListCellRenderer<Song> {
     Theme.surface(g,4,5,w-10,h-14,20,selected,false);
     if(selected){g.setColor(Theme.INK);g.fillRoundRect(9,24,3,h-48,3,3);}
     Phrase latest = records.isEmpty() ? null : records.get(records.size() - 1);
-    if (latest != null) SoundShape.miniature(g, latest.visualNotes(), 20, 26, 128, 54);
+    if (latest != null) SoundShape.miniature(g, latest.visualNotes(), 20, 26, 128, 54, latest.instrument());
     g.setColor(Theme.INK);
     g.setFont(Theme.font(19, true));
     g.drawString(song.name(), 174, 43);

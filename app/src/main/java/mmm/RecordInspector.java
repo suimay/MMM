@@ -48,6 +48,7 @@ public final class RecordInspector extends JPanel implements Scrollable {
     canvas =
         new NoteCanvas(
             () -> phrase == null ? List.of() : phrase.notes(), false, null, this::selectNote);
+    canvas.programSource = () -> phrase == null ? 0 : phrase.instrument();
     canvas.restSource = () -> phrase == null ? List.of() : phrase.rests();
     canvas.expressionSource = () -> phrase == null ? List.of() : phrase.expressions();
     canvas.restSelect = i -> {

@@ -3,6 +3,7 @@ package mmm;
 import java.awt.*;
 import java.awt.geom.*;
 import java.util.List;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import javax.swing.*;
 import mmm.Model.*;
@@ -12,6 +13,7 @@ import mmm.SoundShape.LiveNote;
 public final class LiveSoundView extends JPanel {
   private final Supplier<List<NoteEvent>> notes;
   private final Supplier<List<LiveNote>> live;
+  public IntSupplier programSource = () -> 0;
   public LiveSoundView(Supplier<List<NoteEvent>> notes,Supplier<List<LiveNote>> live) {
     this.notes=notes;this.live=live;setPreferredSize(new Dimension(275,250));
     getAccessibleContext().setAccessibleName("실시간 소리 그림");
@@ -29,12 +31,13 @@ public final class LiveSoundView extends JPanel {
       if(beat<4){g.setColor(Theme.MUTED);g.drawString((beat+1)+"박",x+3,h-30);}
     }
     List<NoteEvent> finished=notes.get();List<LiveNote> pending=live.get();int[] range=SoundShape.pitchRange(finished);
+    int program=programSource.getAsInt();
     for(LiveNote n:pending){range[0]=Math.min(range[0],n.pitch());range[1]=Math.max(range[1],n.pitch());}
     for(NoteEvent n:finished) {
       Shape shape=shape(n.start(),n.duration(),n.pitch(),n.velocity(),left,right,top,bottom,range);
-      SoundShape.paint(g,shape,false,false,false);
+      SoundShape.paint(g,shape,false,false,false,program);
     }
-    for(LiveNote n:pending)SoundShape.paintLive(g,shape(n.start(),n.duration(),n.pitch(),n.velocity(),left,right,top,bottom,range));
+    for(LiveNote n:pending)SoundShape.paintLive(g,shape(n.start(),n.duration(),n.pitch(),n.velocity(),left,right,top,bottom,range),program);
     if(finished.isEmpty()&&pending.isEmpty()) {
       g.setFont(Theme.font(12,false));g.setColor(Theme.MUTED);g.drawString("악기를 누르면 여기서 자라요",left,Math.max(top+18,(top+bottom)/2));
     }
