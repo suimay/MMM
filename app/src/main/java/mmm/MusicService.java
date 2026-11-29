@@ -128,7 +128,9 @@ public final class MusicService {
 
   public void join(String code) throws IOException {
     requireLogin();
-    repository.redeem(code, user, clock.instant());
+    // Codes are shown in upper case; accept pasted spaces and lower-case typing.
+    String normalized = code == null ? "" : code.strip().replace(" ", "").toUpperCase(java.util.Locale.ROOT);
+    repository.redeem(normalized, user, clock.instant());
   }
 
   public String invite(String id) throws IOException {
