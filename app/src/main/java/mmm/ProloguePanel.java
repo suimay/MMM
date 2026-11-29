@@ -35,7 +35,10 @@ public final class ProloguePanel extends JPanel {
     JPanel header = new JPanel(new BorderLayout());
     header.add(title);
     JPanel account = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-    account.add(Theme.secondary(app.service.demo ? "샘플 바로 듣기" : "로그인", sample));
+    boolean signedIn = app.service.user() != null;
+    account.add(Theme.secondary(
+        signedIn ? "내 보관함" : app.service.demo ? "샘플 바로 듣기" : "로그인",
+        signedIn ? begin : sample));
     header.add(account, BorderLayout.EAST);
     add(header, BorderLayout.NORTH);
     JPanel body = new JPanel(new BorderLayout(8, 8));
