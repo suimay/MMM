@@ -6,7 +6,7 @@ import java.awt.geom.*;
 import javax.swing.*;
 
 /**
- * Soft, neumorphic knob for the strength of newly entered notes.
+ * Flat dial for the strength of newly entered notes.
  * Drag up/down, scroll, or use the arrow keys; double-click returns to the default.
  */
 public final class VolumeKnob extends JPanel {
@@ -95,24 +95,16 @@ public final class VolumeKnob extends JPanel {
       g.fill(new Ellipse2D.Double(x - r, y - r, r * 2, r * 2));
     }
 
-    // Soft extruded body: dark shadow below-right, light glow above-left.
+    // One flat face with a clear outline; adjustment changes only the fill.
     Ellipse2D face = new Ellipse2D.Double(cx - body, cy - body, body * 2, body * 2);
-    for (int i = 6; i >= 1; i--) {
-      g.setColor(new Color(120, 112, 100, 7));
-      g.fill(new Ellipse2D.Double(cx - body + i * .7, cy - body + i * .9, body * 2, body * 2));
-      g.setColor(new Color(255, 255, 255, 10));
-      g.fill(new Ellipse2D.Double(cx - body - i * .7, cy - body - i * .7, body * 2, body * 2));
-    }
     boolean pressed = model.getValueIsAdjusting();
-    g.setPaint(new GradientPaint(
-        (float) (cx - body), (float) (cy - body), pressed ? Theme.PAPER : Theme.HIGHLIGHT,
-        (float) (cx + body), (float) (cy + body), pressed ? Theme.HIGHLIGHT : new Color(226, 224, 220)));
+    g.setColor(pressed ? Theme.ACCENT_LIGHT : Theme.SURFACE);
     g.fill(face);
     g.setStroke(new BasicStroke(1f));
-    g.setColor(new Color(255, 255, 255, 180));
+    g.setColor(pressed ? Theme.ACCENT_EDGE : Theme.LINE);
     g.draw(face);
 
-    // Indicator groove pointing at the value.
+    // Flat indicator pointing at the value.
     double angle = Math.toRadians(START - SWEEP * value);
     double inner = body * .42, outer = body * .78;
     g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
