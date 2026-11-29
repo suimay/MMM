@@ -163,6 +163,7 @@ public final class SharedWeekPanel extends JPanel {
                   app.edit(own, app.service.today());
                 }),
             Theme.secondary("함께 듣기", () -> app.showEnsemble(records, selectedDate)),
+            Theme.dark("▶ 이번 주 전체 듣기", this::playWholeWeek),
             Theme.button("소리 일기장", () -> app.showJournal(records)),
             Theme.muted("가로: 한 사람의 일주일 · 세로: 같은 날의 여러 사람")));
     add(footer, BorderLayout.SOUTH);
@@ -179,6 +180,7 @@ public final class SharedWeekPanel extends JPanel {
               long pos = app.midi.position();
               LocalDate active =
                   playingWeek && pos >= 0 ? week.plusDays(pos / Model.BAR) : playingDate;
+              if (playingWeek && pos >= 0) dayBar.select(active);
               inspector.updatePlayback(
                   pos >= 0
                           && selectedMember != null
@@ -270,6 +272,35 @@ public final class SharedWeekPanel extends JPanel {
             week,
             true);
     app.play(parts, 7 * Model.BAR, song.bpm());
+  }
+
+  public void playWholeWeek() {
+    app.stopSound();
+    int days = (int) Math.min(7, java.time.temporal.ChronoUnit.DAYS.between(week, app.service.today()) + 1);
+    if (days <= 0) {
+      status.setText("미래 주간의 기록은 재생할 수 없습니다.");
+      return;
+    }
+    if (members.size() > 15) {
+      app.error(new IllegalStateException("전체 합주는 최대 15파트까지 들을 수 있어요. 참여자별 듣기를 사용해 주세요."));
+      return;
+    }
+    java.util.Map<String, Integer> levels = new java.util.LinkedHashMap<>();
+    members.forEach(m -> levels.put(m.id(), 100));
+    List<MidiEngine.Part> parts = EnsembleData.parts(
+        records.stream().filter(p -> !p.date().isAfter(app.service.today())).toList(),
+        members, levels, week, true);
+    if (parts.isEmpty()) {
+      status.setText("이 주에는 아직 공동 기록이 없습니다.");
+      return;
+    }
+    playingAuthor = null;
+    playingDate = week;
+    playingWeek = true;
+    playingAll = true;
+    dayBar.select(week);
+    app.play(parts, days * Model.BAR, song.bpm());
+    status.setText(week + "부터 " + week.plusDays(days - 1) + "까지 · 전체 " + members.size() + "파트 이어 듣기 · 빈 날짜는 쉼");
   }
 
   @Override
