@@ -13,10 +13,10 @@ import mmm.Model.*;
 /** In-app, hands-on guide. All practice notes stay in this panel, never in a repository. */
 public final class HelpPanel extends JPanel {
   private static final String[] TOPICS = {
-    "처음 시작하기", "악기와 연주", "소리 다듬기", "저장과 기록", "궁금한 점"
+    "처음 시작하기", "악기와 연주", "소리 다듬기", "저장과 기록", "함께 만들기", "궁금한 점"
   };
   private static final String[] HINTS = {
-    "한 마디의 흐름", "직접 눌러 들어보기", "모양으로 소리 읽기", "하루가 한 주가 되도록", "단축키와 사용 팁"
+    "한 마디의 흐름", "직접 눌러 들어보기", "모양으로 소리 읽기", "하루가 한 주가 되도록", "여러 사람, 하나의 곡", "단축키와 사용 팁"
   };
   private final MMM app;
   private int topic, instrument;
@@ -37,7 +37,9 @@ public final class HelpPanel extends JPanel {
   private boolean updating;
   private final Overview overview = new Overview();
   private final WeekPicture weekPicture = new WeekPicture();
+  private final EnsemblePicture ensemble = new EnsemblePicture();
   private final javax.swing.Timer animation;
+  private boolean ensemblePlaying;
 
   public HelpPanel(MMM app, Runnable library) {
     super(new BorderLayout(20, 18));
@@ -95,7 +97,7 @@ public final class HelpPanel extends JPanel {
 
     JPanel content = new JPanel(new BorderLayout(0, 12));
     page(0, intro()); page(1, playing()); page(2, editing());
-    page(3, saving()); page(4, questions());
+    page(3, saving()); page(4, together()); page(5, questions());
     content.add(pages);
     JPanel footer = new JPanel(new BorderLayout());
     footer.setBorder(BorderFactory.createCompoundBorder(
@@ -108,6 +110,7 @@ public final class HelpPanel extends JPanel {
     animation = new javax.swing.Timer(40, e -> {
       canvas.playhead = topic == 2 ? app.midi.position() : -1;
       if (topic == 2) canvas.repaint();
+      if (topic == 4) ensemble.repaint();
     });
     updateControls();
     showTopic(0);
@@ -229,6 +232,25 @@ public final class HelpPanel extends JPanel {
         notice("이동할 때 저장·버리기·계속 편집을 선택할 수 있어요. 저장에 실패하면 초안은 남아 있으니 문제를 해결한 뒤 다시 저장하세요."));
   }
 
+  private JPanel together() {
+    JPanel card = Theme.card(new BorderLayout(0, 12));
+    JPanel heading = new JPanel(new BorderLayout());
+    heading.add(Theme.label("같은 날은 함께, 다음 날은 이어서", 20)); heading.add(chip("3일 합주 예시"), BorderLayout.EAST);
+    card.add(heading, BorderLayout.NORTH);
+    ensemble.setPreferredSize(new Dimension(680, 245)); card.add(ensemble);
+    card.add(Theme.row(Theme.dark("▶ 같은 날 함께 듣기", () -> playEnsemble(false)),
+        Theme.button("▶ 세 날 이어 듣기", () -> playEnsemble(true)), Theme.button("정지", this::stopPractice)), BorderLayout.SOUTH);
+    JPanel options = new JPanel(new GridLayout(1, 3, 12, 0));
+    options.add(info("요일 ▶", "선택한 날의 모든 참여자를 동시에 들어요. 날짜 칸은 한 사람의 소리와 메모를 보여줘요."));
+    options.add(info("이번 주 전체 듣기", "같은 날짜의 파트는 합주하고 날짜는 순서대로 이어요. 이번 주는 오늘까지, 지난주는 일곱 날을 들어요."));
+    options.add(info("참여자별 듣기", "참여자의 ‘한 주 듣기’로 그 사람만 들어요. ‘함께 듣기’에서 각 파트의 음량과 음소거도 조절해요."));
+    return stack(card, options,
+        info("공동 곡으로 모여요", "공동 곡을 만들고 초대 코드를 나눠요. 친구는 보관함의 초대 참여에서 들어올 수 있어요. 각자 오늘의 한 마디를 저장한 뒤 새로고침하면 함께 볼 수 있어요."),
+        notice(app.service.remote()
+            ? "현재 원격 모드예요. 같은 서버에 연결한 참여자끼리 기록을 공유해요. 빈 날짜는 쉼으로 남아요."
+            : "현재 로컬 모드예요. 공동 곡은 이 기기의 예시로 체험합니다. 서로 다른 기기에서 함께 쓰려면 같은 원격 서버에 연결해야 해요."));
+  }
+
   private JPanel questions() {
     JPanel shortcuts = Theme.card(new BorderLayout(0, 12));
     shortcuts.add(Theme.label("손에 익으면 더 간편해져요", 20), BorderLayout.NORTH);
@@ -243,7 +265,7 @@ public final class HelpPanel extends JPanel {
         disclosure("저장은 어디에 되나요?", app.service.remote() ? "현재 원격 모드이므로 계정과 곡의 기록은 연결된 서버에 저장됩니다. 다른 기기도 같은 서버 주소로 연결해야 같은 기록을 볼 수 있어요." : "현재 로컬 모드이므로 기록은 이 기기에 저장됩니다. 개발 미리보기·시연 모드·일반 모드는 저장 공간이 나뉘어 있어요. 원격 모드는 서버에 기록합니다."),
         disclosure("감정으로 고른 화음은 내 감정인가요?", "감정 태그는 화음의 분위기를 찾는 참고 표현이에요. 내 감정을 자동으로 진단하지 않으며, 사람과 음색·음역·연주 방식에 따라 다르게 들릴 수 있어요."));
     JTabbedPane details = new JTabbedPane();
-    details.addTab("앱 안내", body("MMM은 악기 연주, 소리 모양 편집, 하루 저장, 주간 감상을 제공해요. 악보·출력에서 인쇄와 MIDI 내보내기를 사용할 수 있어요. 도움말의 연습 소리는 실제 곡의 기록을 바꾸지 않아요.", 5));
+    details.addTab("앱 안내", body("MMM은 악기 연주, 소리 모양 편집, 하루 저장, 주간 감상을 제공해요. 악보·출력에서 인쇄와 MIDI 내보내기를 사용할 수 있어요. 도움말의 연습 소리와 합주 예시는 실제 곡의 기록을 바꾸지 않아요.", 5));
     details.addTab("수업 요소 안내", new ComponentGuide());
     details.setPreferredSize(new Dimension(680, 340));
     return stack(shortcuts, answers, details);
@@ -256,9 +278,10 @@ public final class HelpPanel extends JPanel {
 
   void stopPractice() {
     piano.releaseAll(); bass.releaseAll(); guitar.releaseAll(); drums.releaseAll();
+    ensemblePlaying = false;
     app.midi.stop();
     canvas.playhead = -1;
-    canvas.repaint();
+    canvas.repaint(); ensemble.repaint();
   }
 
   private void updateControls() {
@@ -296,6 +319,22 @@ public final class HelpPanel extends JPanel {
   private void playPractice() {
     stopPractice();
     app.play(List.of(new MidiEngine.Part(sample("guide", 0, List.copyOf(practice)), 0, 0, 100)), Model.BAR, 90);
+  }
+
+  List<MidiEngine.Part> ensembleParts(boolean whole) {
+    List<MidiEngine.Part> parts = new ArrayList<>();
+    for (int day = 0; day < (whole ? 3 : 1); day++) {
+      int root = new int[]{60, 65, 67}[day];
+      parts.add(new MidiEngine.Part(sample("piano", 0, List.of(new NoteEvent(0, 480, root, 75), new NoteEvent(960, 720, root + 4, 85))), day * Model.BAR, 0, 85));
+      parts.add(new MidiEngine.Part(sample("bass", 33, List.of(new NoteEvent(0, 960, root - 24, 80), new NoteEvent(960, 960, root - 17, 80))), day * Model.BAR, 1, 85));
+      parts.add(new MidiEngine.Part(sample("drums", Model.DRUMS, List.of(new NoteEvent(0, 120, 36, 80), new NoteEvent(480, 120, 38, 70), new NoteEvent(960, 120, 36, 80), new NoteEvent(1440, 120, 38, 70))), day * Model.BAR, 2, 85));
+    }
+    return List.copyOf(parts);
+  }
+
+  private void playEnsemble(boolean whole) {
+    stopPractice(); ensemblePlaying = true;
+    app.play(ensembleParts(whole), (whole ? 3 : 1) * Model.BAR, 90);
   }
 
   @Override public void addNotify() { super.addNotify(); if (animation != null) animation.start(); }
@@ -458,5 +497,30 @@ public final class HelpPanel extends JPanel {
     }
   }
 
-
+  private final class EnsemblePicture extends GuidePicture {
+    protected void paintComponent(Graphics raw) {
+      super.paintComponent(raw);
+      Graphics2D g = Theme.graphics(raw); int w = getWidth(), left = 94, column = Math.max(1, (w - left - 8) / 3);
+      List<MidiEngine.Part> samples = ensembleParts(true);
+      long tick = ensemblePlaying ? app.midi.position() : -1; int active = tick < 0 ? -1 : (int)(tick / Model.BAR);
+      for (int day = 0; day < 3; day++) {
+        int x = left + day * column;
+        Theme.surface(g, x + 3, 3, column - 9, 225, 12, day == active, false);
+        text(g, new String[]{"첫째 날", "둘째 날", "셋째 날"}[day], x + 15, 29, 13, true);
+        for (int row = 0; row < 3; row++) {
+          int yy = 67 + row * 65;
+          SoundShape.miniature(g, samples.get(day * 3 + row).phrase().notes(), x + 14, yy - 18, column - 32, 42);
+        }
+        if (day == active) {
+          int playhead = x + 14 + (int)((tick % Model.BAR) * (column - 32) / Model.BAR);
+          g.setColor(Theme.INK); g.setStroke(new BasicStroke(1.5f)); g.drawLine(playhead, 43, playhead, 216);
+        }
+      }
+      for (int row = 0; row < 3; row++) {
+        ArtAssets.instrument(new int[]{0, 33, Model.DRUMS}[row], 25).paintIcon(this, g, 2, 51 + row * 65);
+        text(g, new String[]{"나", "친구 A", "친구 B"}[row], 35, 69 + row * 65, 12, true);
+      }
+      g.dispose();
+    }
+  }
 }
