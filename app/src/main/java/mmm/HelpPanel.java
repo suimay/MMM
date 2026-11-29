@@ -191,12 +191,16 @@ public final class HelpPanel extends JPanel {
     instruments.add(keyboard, "0"); instruments.add(bass, "1"); instruments.add(guitar, "2"); instruments.add(drums, "3");
     instruments.setPreferredSize(new Dimension(680, 265)); center.add(instruments);
     card.add(center);
-    card.add(body("악기 위를 클릭한 뒤 키보드로도 연주할 수 있어요. 기타·베이스는 코드/노트를 바꾸고, 드럼은 각 패드를 눌러보세요.", 2), BorderLayout.SOUTH);
+    card.add(body("클릭하지 않아도 키보드로 바로 연주돼요. 피아노는 A–K와 W E T Y U, 드럼은 A–L이에요. "
+        + "기타·베이스는 글자가 한 음, 숫자 1–0이 코드(C D E F G A B Bb F# C#)예요. 숫자와 함께 - 를 누르면 마이너, = 는 7th, 둘 다 누르면 m7이에요(예: 6 + - = Am). "
+        + "코드를 치면 지판에 손가락 자리가 표시돼요.", 3), BorderLayout.SOUTH);
     JPanel modes = new JPanel(new GridLayout(1, 3, 12, 0));
     modes.add(info("누른 길이대로", "누르는 동안 모양이 자라고, 손을 떼면 음의 길이가 정해져요. 기본 입력 방식이에요."));
     modes.add(info("단계 입력", "한 번 누를 때마다 1박씩. 시간 제한 없이 네 박을 채워요."));
     modes.add(info("4박 녹음", "카운트인 뒤 네 박 동안 연주해요. 입력 방식은 편집기의 ‘연주 설정’에서 바꿔요."));
-    return stack(card, modes, notice("편집기에서는 악기를 연주한 뒤 ‘음 편집’을 눌러 소리 모양을 다듬을 수 있어요."));
+    return stack(card, modes,
+        info("음 세기 노브", "편집기 왼쪽 위의 노브로 새로 찍는 음의 세기를 정해요. 위아래로 끌거나 휠·방향키로 돌리고, 두 번 누르면 기본값으로 돌아와요."),
+        notice("편집기에서는 악기를 연주한 뒤 오른쪽 위 ‘음 편집’을 눌러 소리 모양을 다듬을 수 있어요."));
   }
 
   private JPanel editing() {
@@ -214,6 +218,7 @@ public final class HelpPanel extends JPanel {
     card.add(lower, BorderLayout.SOUTH);
     return stack(card,
         info("몸통은 위치, 끝부분은 길이", "소리 전체를 끌면 시작 시점과 음높이가 바뀝니다. 오른쪽 끝을 끌면 길이를 바꿀 수 있어요. 슬라이더로도 조절해보세요."),
+        info("여러 음을 한 번에 지우기", "편집기에서 빈 곳을 드래그하면 상자 안의 음과 쉼이 함께 선택돼요. Delete 또는 Backspace로 한 번에 지우고, 실수하면 Ctrl/⌘ + Z로 되돌려요. Ctrl/⌘ + A는 전체 선택이에요."),
         info("쉼과 표현도 남길 수 있어요", "‘쉼 1박’은 소리가 없는 시간을 기록합니다. ‘표현 ···’에서는 짧게 끊기, 점점 세게, 쉼으로 바꾸기를 선택할 수 있어요."),
         notice("이 모양은 녹음 파형이 아니라 음의 길이·높이·세기를 보여주는 그림이에요."));
   }
@@ -248,19 +253,21 @@ public final class HelpPanel extends JPanel {
         info("공동 곡으로 모여요", "공동 곡을 만들고 초대 코드를 나눠요. 친구는 보관함의 초대 참여에서 들어올 수 있어요. 각자 오늘의 한 마디를 저장한 뒤 새로고침하면 함께 볼 수 있어요."),
         notice(app.service.remote()
             ? "현재 원격 모드예요. 같은 서버에 연결한 참여자끼리 기록을 공유해요. 빈 날짜는 쉼으로 남아요."
-            : "현재 로컬 모드예요. 공동 곡은 이 기기의 예시로 체험합니다. 서로 다른 기기에서 함께 쓰려면 같은 원격 서버에 연결해야 해요."));
+            : "현재 로컬 모드예요. 공동 곡은 이 기기의 예시로 체험하고, 초대 코드도 이 기기 안에서만 통해요. 서로 다른 기기에서 함께 쓰려면 같은 원격 서버에 연결해야 해요."));
   }
 
   private JPanel questions() {
     JPanel shortcuts = Theme.card(new BorderLayout(0, 12));
     shortcuts.add(Theme.label("손에 익으면 더 간편해져요", 20), BorderLayout.NORTH);
-    JPanel keys = new JPanel(new GridLayout(3, 2, 18, 10));
+    JPanel keys = new JPanel(new GridLayout(5, 2, 18, 10));
     keys.add(key("Ctrl / ⌘ + Z", "실행 취소")); keys.add(key("Ctrl / ⌘ + Shift + Z", "다시 실행"));
     keys.add(key("Ctrl / ⌘ + S", "하루 저장")); keys.add(key("Esc", "모든 소리 정지"));
     keys.add(key("Alt + ←", "이전 화면")); keys.add(key("Alt + Home", "홈으로 이동"));
+    keys.add(key("빈 곳 드래그 → Delete", "여러 음 지우기")); keys.add(key("Ctrl / ⌘ + A", "모든 음 선택"));
+    keys.add(key("A–K · W E T Y U", "한 음씩 연주")); keys.add(key("1–0 · + - · + =", "코드 · 마이너 · 7th"));
     shortcuts.add(keys);
     JPanel answers = stack(
-        disclosure("소리가 나지 않아요", "기기 음량과 앱 설정의 음량을 확인해주세요. 악기나 건반을 한 번 클릭한 뒤 연주해보세요. 화면 아래에 MIDI 장치를 열 수 없다는 안내가 있으면 다른 오디오 앱을 닫고 다시 실행해보세요."),
+        disclosure("소리가 나지 않아요", "기기 음량과 앱 설정의 음량을 확인해주세요. 메모·BPM 입력칸에 커서가 있으면 키가 글자로 들어가니, 빈 곳을 한 번 누른 뒤 연주해보세요. 피아노 음역이 너무 낮으면 건반을 누르고 Home으로 기본 음역에 돌아와요. 화면 아래에 소리 장치를 열 수 없다는 안내가 있으면 다른 오디오 앱을 닫고 다시 실행해보세요."),
         disclosure("어제 기록을 고칠 수 있나요?", "편집은 오늘 기록만 할 수 있어요. 지난날과 ‘저장본 감상’은 읽기 전용이에요. 날짜가 바뀐 뒤 이전 날짜의 초안은 저장되지 않으며 내용은 유지됩니다."),
         disclosure("저장은 어디에 되나요?", app.service.remote() ? "현재 원격 모드이므로 계정과 곡의 기록은 연결된 서버에 저장됩니다. 다른 기기도 같은 서버 주소로 연결해야 같은 기록을 볼 수 있어요." : "현재 로컬 모드이므로 기록은 이 기기에 저장됩니다. 개발 미리보기·시연 모드·일반 모드는 저장 공간이 나뉘어 있어요. 원격 모드는 서버에 기록합니다."),
         disclosure("감정으로 고른 화음은 내 감정인가요?", "감정 태그는 화음의 분위기를 찾는 참고 표현이에요. 내 감정을 자동으로 진단하지 않으며, 사람과 음색·음역·연주 방식에 따라 다르게 들릴 수 있어요."));
