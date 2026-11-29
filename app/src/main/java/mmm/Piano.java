@@ -192,7 +192,8 @@ public final class Piano extends JPanel implements KeyPlayable {
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     for(int i=0;i<whites.length;i++) {
       int p=whites[i];Rectangle key=whiteBounds(i);
-      Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,down(p),false);
+      if(down(p))Theme.accentSurface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,true);
+      else Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,false,false);
       if(!allowed(p)){g.setColor(new Color(130,130,130,45));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       String shortcut=shortcut(p);
@@ -206,7 +207,7 @@ public final class Piano extends JPanel implements KeyPlayable {
       Theme.surface(g,key.x,key.y,Math.max(1,key.width-1),Math.max(1,key.height-3),5,down(p),true);
       if(!allowed(p)){g.setColor(new Color(220,220,218,100));g.fillRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
       if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
-      if(down(p)){g.setColor(Theme.HIGHLIGHT);g.fillRoundRect(key.x+3,key.y+key.height-9,Math.max(2,key.width-6),3,3,3);}
+      if(down(p)){g.setColor(Theme.ACCENT);g.fillRoundRect(key.x+3,key.y+key.height-9,Math.max(2,key.width-6),3,3,3);}
       String shortcut=shortcut(p);
       if(!shortcut.isEmpty()) {
         g.setColor(down(p)?Color.WHITE:new Color(225,222,215));

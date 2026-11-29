@@ -31,13 +31,13 @@ public final class SoundShape {
       g.setColor(new Color(32,33,35,6));
       g.fill(AffineTransform.getTranslateInstance(1,i*.65).createTransformedShape(shape));
     }
-    Color top=selected?new Color(176,177,177):sounding?new Color(129,131,134):Theme.HIGHLIGHT;
-    Color mid=selected?new Color(134,136,138):sounding?new Color(87,90,94):new Color(221,220,217);
-    Color bottom=selected?new Color(100,102,105):sounding?Theme.INK:new Color(178,178,176);
+    Color top=selected?Theme.ACCENT_LIGHT:sounding?new Color(129,131,134):Theme.HIGHLIGHT;
+    Color mid=selected?Theme.ACCENT:sounding?new Color(87,90,94):new Color(221,220,217);
+    Color bottom=selected?new Color(160,126,88):sounding?Theme.INK:new Color(178,178,176);
     g.setPaint(new LinearGradientPaint((float)b.getX(),(float)b.getY(),(float)b.getX(),(float)(b.getY()+h),
         new float[]{0,.52f,1},new Color[]{top,mid,bottom}));g.fill(shape);
     g.setStroke(new BasicStroke(selected?1.5f: .7f));
-    g.setColor(selected?Theme.INK:new Color(89,90,91,55));g.draw(shape);
+    g.setColor(selected?Theme.ACCENT_DEEP:new Color(89,90,91,55));g.draw(shape);
     if(sounding){g.setStroke(new BasicStroke(1.5f));g.setColor(Theme.INK);g.draw(shape);}
     g.dispose();
   }

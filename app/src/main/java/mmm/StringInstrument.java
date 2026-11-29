@@ -115,7 +115,7 @@ public final class StringInstrument extends PlayableSurface {
       for(int column=0;column<count;column++)if(activeCell(row,column)) {
         int cx=left+(2*column+1)*width/(2*count);
         Theme.surface(g,cx-8,y-8,16,16,16,true,true);
-        g.setColor(Theme.ACCENT);g.fillOval(cx-4,y-4,8,8);
+        g.setColor(Theme.ORANGE);g.fillOval(cx-4,y-4,8,8);
       }
     }
     if(hasFocus())Theme.focus(g,w,h,20);g.dispose();
