@@ -29,15 +29,18 @@ public final class RemoteRepository implements Repository {
   private SaveBody pendingSave;
   public RemoteRepository(URI endpoint){this(endpoint,Duration.ofSeconds(5),Duration.ofSeconds(15));}
   public RemoteRepository(URI endpoint,Duration connectTimeout,Duration requestTimeout){
+    this.endpoint=normalizeEndpoint(endpoint);
+    timeout=requestTimeout;
+    client=HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER).build();
+  }
+  public static URI normalizeEndpoint(URI endpoint) {
     String host=endpoint.getHost();
     boolean loopback=Set.of("localhost","127.0.0.1","[::1]","::1").contains(host==null?"":host.toLowerCase(Locale.ROOT));
     if(host==null||endpoint.getUserInfo()!=null||endpoint.getQuery()!=null||endpoint.getFragment()!=null
         || !("https".equalsIgnoreCase(endpoint.getScheme())||("http".equalsIgnoreCase(endpoint.getScheme())&&loopback))
         || !Set.of("","/","/api","/api/").contains(endpoint.getPath()))
       throw new IllegalArgumentException("서버 주소는 HTTPS 기본 주소를 사용하세요. 로컬 개발에서는 localhost HTTP만 허용합니다.");
-    this.endpoint=URI.create(endpoint.getScheme()+"://"+endpoint.getRawAuthority());
-    timeout=requestTimeout;
-    client=HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER).build();
+    return URI.create(endpoint.getScheme()+"://"+endpoint.getRawAuthority());
   }
   public String endpoint(){return endpoint.toString();}
   public LocalDate serverToday(){return serverToday;}

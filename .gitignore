@@ -14,6 +14,8 @@
 !/devserver/
 !/package-m2.ps1
 !/preview.cmd
+!/share-server.cmd
+!/join-server.cmd
 /downloads/*.jar
 /downloads/*.zip
 /downloads/*-SHA256.txt

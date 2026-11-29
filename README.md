@@ -28,6 +28,8 @@ Windows에서 **`preview.cmd`**를 실행하면 현재 소스를 빌드하고 �
 
 ## Windows에서 바로 확인
 
+다른 컴퓨터와 초대 코드로 함께 만들려면 **`share-server.cmd`**로 공유 서버를 열고 **내 앱 원격으로 열기**를 누르세요. 팀원은 같은 버전의 앱에서 **`join-server.cmd`**를 실행하고 전달받은 HTTPS 주소와 초대 코드를 사용합니다. [Cloudflare 공유 실행 안내](app/docs/CLOUDFLARE-TUNNEL.md)에 준비·종료·주소 변경 방법을 정리했습니다.
+
 Java 21을 권장합니다. Java 21로 빌드·전체 검사했고, 패키지 개발 서버의 Java 26 실행과 재시작 복원도 확인했습니다.
 
 1. `devserver/start.cmd` 실행 → PostgreSQL을 포함한 개발 서버가 `http://127.0.0.1:8080`에서 시작합니다. 첫 실행은 Maven 의존성과 서버를 빌드합니다.
