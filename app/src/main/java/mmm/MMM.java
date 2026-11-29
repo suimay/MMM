@@ -91,6 +91,9 @@ public final class MMM extends JFrame {
       public void mouseClicked(MouseEvent e) {
         if (SwingUtilities.isLeftMouseButton(e)) goHome();
       }
+      // Hover tint in the point colour shows the logo is clickable.
+      public void mouseEntered(MouseEvent e) { logo.setForeground(Theme.ACCENT_DEEP); }
+      public void mouseExited(MouseEvent e) { logo.setForeground(Theme.INK); }
     });
     logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ENTER"), "navigate-home");
     logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("SPACE"), "navigate-home");
