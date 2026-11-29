@@ -134,10 +134,12 @@ public final class DrumKit extends PlayableSurface {
     g.setColor(Theme.ACCENT_DEEP);g.setFont(key);centered(g,p.shortcut,(int)(cx),(int)(cy+h/2-6));
   }
   private boolean active(Piece p){return sounding(p.pitch)||(p.pitch==42&&sounding(46));}
-  /** Soft beige glow behind a struck piece. */
+  /** Soft accent glow behind a struck piece; the instrument's material colours stay unchanged. */
   private static void glow(Graphics2D g,double cx,double cy,double w,double h) {
     g.setPaint(new RadialGradientPaint(new Point2D.Double(cx,cy),(float)(Math.max(w,h)*.62),new float[]{0f,.6f,1f},
-        new Color[]{new Color(232,200,150,150),new Color(232,200,150,70),new Color(232,200,150,0)}));
+        new Color[]{new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),150),
+          new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),70),
+          new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),0)}));
     g.fill(new Ellipse2D.Double(cx-w*.62,cy-h*.62-(h<w*.3?w*.12:0),w*1.24,h*1.24+(h<w*.3?w*.24:0)));
   }
   private Piece piece(int pitch){for(Piece p:PIECES)if(p.pitch==pitch)return p;throw new IllegalArgumentException();}

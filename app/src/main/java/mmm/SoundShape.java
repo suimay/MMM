@@ -31,10 +31,10 @@ public final class SoundShape {
       g.setColor(new Color(32,33,35,6));
       g.fill(AffineTransform.getTranslateInstance(1,i*.65).createTransformedShape(shape));
     }
-    // Selected = light beige, sounding = deep brown of the same point colour, idle = matte white.
-    Color top=selected?Theme.ACCENT_LIGHT:sounding?new Color(138,104,70):Theme.HIGHLIGHT;
-    Color mid=selected?Theme.ACCENT:sounding?new Color(104,74,46):new Color(221,220,217);
-    Color bottom=selected?new Color(160,126,88):sounding?new Color(66,46,28):new Color(178,178,176);
+    // Selected = light teal, sounding = deep teal of the same point colour, idle = matte white.
+    Color top=selected?Theme.ACCENT_LIGHT:sounding?Theme.ACCENT_DEEP:Theme.HIGHLIGHT;
+    Color mid=selected?Theme.ACCENT:sounding?Theme.ACCENT_DEEP.darker():new Color(221,220,217);
+    Color bottom=selected?Theme.ACCENT_EDGE:sounding?Theme.ACCENT_INK:new Color(178,178,176);
     g.setPaint(new LinearGradientPaint((float)b.getX(),(float)b.getY(),(float)b.getX(),(float)(b.getY()+h),
         new float[]{0,.52f,1},new Color[]{top,mid,bottom}));g.fill(shape);
     g.setStroke(new BasicStroke(selected?1.5f: .7f));

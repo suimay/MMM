@@ -15,13 +15,13 @@ public final class Theme {
   private static final Font BOLD = loadFont("/fonts/Pretendard-Bold.otf", Font.BOLD);
   public static final Color PAPER = new Color(234, 233, 231),
       SURFACE = new Color(240, 239, 237), INK = new Color(47, 48, 50),
-      ACCENT = new Color(196, 166, 130), LINE = new Color(204, 203, 201),
+      ACCENT = new Color(131, 173, 168), LINE = new Color(204, 203, 201),
       MUTED = new Color(103, 104, 106), WASH = new Color(218, 218, 216),
       GRID = new Color(224, 223, 221), HIGHLIGHT = new Color(252, 251, 249);
-  /** Light beige-brown point colour: ACCENT fills, ACCENT_LIGHT washes, ACCENT_DEEP lines and text. */
-  public static final Color ACCENT_LIGHT = new Color(226, 208, 184), ACCENT_DEEP = new Color(140, 106, 70),
-      ACCENT_INK = new Color(74, 56, 38);
-  /** Existing semantic highlights (selection, playhead, focus) use the deeper beige so they stay visible. */
+  /** Muted teal: light selection fills, clear edges, and deeper playback/text accents. */
+  public static final Color ACCENT_LIGHT = new Color(207, 223, 219), ACCENT_DEEP = new Color(62, 112, 108),
+      ACCENT_INK = new Color(32, 63, 61), ACCENT_EDGE = new Color(98, 142, 137);
+  /** Keep the legacy alias for selection and playhead highlights. */
   public static final Color ORANGE = ACCENT_DEEP;
 
   private static Font loadFont(String resource, int style) {
@@ -45,7 +45,7 @@ public final class Theme {
                              boolean inset, boolean dark) {
     surface(g, x, y, w, h, radius, inset, dark, false);
   }
-  /** Same matte surface filled with the beige-brown point colour. */
+  /** Same matte surface filled with the shared point colour. */
   public static void accentSurface(Graphics2D g, int x, int y, int w, int h, int radius, boolean inset) {
     surface(g, x, y, w, h, radius, inset, false, true);
   }
@@ -65,7 +65,7 @@ public final class Theme {
     g.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
     g.fill(face);
     g.setStroke(new BasicStroke(1f));
-    g.setColor(accent ? new Color(168, 136, 100) : dark ? new Color(37,38,40) : inset ? new Color(177,178,178) : new Color(250,249,247));
+    g.setColor(accent ? ACCENT_EDGE : dark ? new Color(37,38,40) : inset ? new Color(177,178,178) : new Color(250,249,247));
     g.draw(face);
     if (inset) {
       Shape old = g.getClip();
