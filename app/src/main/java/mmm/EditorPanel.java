@@ -664,6 +664,48 @@ public final class EditorPanel extends JPanel {
     select(canvas.selected);
     revalidate();repaint();
   }
+  /** The computer keyboard plays the current instrument wherever focus is, except while typing text. */
+  private boolean swallowTyped;
+  private final KeyEventDispatcher keyRouter = this::routeKey;
+  private final WindowAdapter releaseOnBlur = new WindowAdapter() {
+    @Override public void windowLostFocus(WindowEvent e) {releaseKeys();}
+  };
+  private KeyPlayable activeSurface() {
+    int program=instrumentProgram();
+    return program==33?bass:program==24?guitar:program==Model.DRUMS?drums:piano;
+  }
+  private void releaseKeys() {
+    for(KeyPlayable surface:new KeyPlayable[]{piano,bass,guitar,drums})if(surface!=null)surface.releaseAll();
+  }
+  private boolean routeKey(KeyEvent e) {
+    if(e.getID()==KeyEvent.KEY_TYPED){boolean swallow=swallowTyped;swallowTyped=false;return swallow;}
+    if(!isShowing()||piano==null)return false;
+    Component owner=e.getComponent();
+    if(owner==null||SwingUtilities.getWindowAncestor(owner)!=SwingUtilities.getWindowAncestor(this))return false;
+    KeyPlayable surface=activeSurface();
+    if(owner==surface)return false; // the focused surface handles its own keys
+    int code=e.getKeyCode();
+    if(e.getID()==KeyEvent.KEY_RELEASED)return surface.keyUp(code);
+    if(e.getID()!=KeyEvent.KEY_PRESSED)return false;
+    if(owner instanceof JTextComponent||e.isControlDown()||e.isAltDown()||e.isMetaDown())return false;
+    if(!surface.keyDown(code))return false;
+    swallowTyped=true;
+    return true;
+  }
+  @Override public void addNotify() {
+    super.addNotify();
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyRouter);
+    Window window=SwingUtilities.getWindowAncestor(this);
+    if(window!=null){window.removeWindowFocusListener(releaseOnBlur);window.addWindowFocusListener(releaseOnBlur);}
+  }
+  @Override public void removeNotify() {
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    Window window=SwingUtilities.getWindowAncestor(this);
+    if(window!=null)window.removeWindowFocusListener(releaseOnBlur);
+    releaseKeys();
+    super.removeNotify();
+  }
   private void focusInstrument() {
     int program=instrumentProgram();
     if(program==33)bass.requestFocusInWindow();else if(program==24)guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else piano.requestFocusInWindow();
