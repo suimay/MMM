@@ -81,11 +81,20 @@ public final class StringInstrumentTest {
       guitar.keyDown(KeyEvent.VK_MINUS);int[] minor=guitar.notesForKey(code);guitar.keyUp(KeyEvent.VK_MINUS);
       Set<Integer> minorTones=Set.of(roots[column],(roots[column]+3)%12,(roots[column]+7)%12);
       check(minor.length>=4 && Arrays.stream(minor).allMatch(p->minorTones.contains(p%12)) && minor[0]%12==roots[column],"'-' turns "+(char)code+" into its minor chord");
+      int r=roots[column];
+      guitar.keyDown(KeyEvent.VK_EQUALS);int[] seventh=guitar.notesForKey(code);
+      guitar.keyDown(KeyEvent.VK_MINUS);int[] minorSeventh=guitar.notesForKey(code);
+      guitar.keyUp(KeyEvent.VK_MINUS);guitar.keyUp(KeyEvent.VK_EQUALS);
+      Set<Integer> sevenTones=Set.of(r,(r+4)%12,(r+7)%12,(r+10)%12),minorSevenTones=Set.of(r,(r+3)%12,(r+7)%12,(r+10)%12);
+      check(seventh.length>=4 && Arrays.stream(seventh).allMatch(p->sevenTones.contains(p%12)) && Arrays.stream(seventh).anyMatch(p->p%12==(r+10)%12) && seventh[0]%12==r,"'=' gives the dominant 7th: "+(char)code);
+      check(minorSeventh.length>=4 && Arrays.stream(minorSeventh).allMatch(p->minorSevenTones.contains(p%12)) && Arrays.stream(minorSeventh).anyMatch(p->p%12==(r+10)%12) && Arrays.stream(minorSeventh).anyMatch(p->p%12==(r+3)%12) && minorSeventh[0]%12==r,"'-' and '=' give the minor 7th: "+(char)code);
       int[] perString=voicing(guitar,column);
       check(Arrays.equals(Arrays.stream(perString).filter(p->p>=0).toArray(),major),"Each string cell plays its voicing note, muted strings stay silent: "+(char)code);
     }
     check(Arrays.equals(guitar.notesForKey(KeyEvent.VK_NUMPAD6),guitar.notesForKey('6')),"Numpad digits play the same chords");
     guitar.keyDown(KeyEvent.VK_SUBTRACT);check(Arrays.equals(guitar.notesForKey('6'),new int[]{45,52,57,60,64}),"Numpad minus with 6 gives the open Am shape");guitar.keyUp(KeyEvent.VK_SUBTRACT);
+    guitar.keyDown(KeyEvent.VK_MINUS);guitar.keyDown(KeyEvent.VK_EQUALS);check(Arrays.equals(guitar.notesForKey('6'),new int[]{45,52,55,60,64}),"- and = with 6 give the open Am7 shape x02010");guitar.keyUp(KeyEvent.VK_EQUALS);guitar.keyUp(KeyEvent.VK_MINUS);
+    guitar.keyDown(KeyEvent.VK_ADD);check(Arrays.equals(guitar.notesForKey('5'),new int[]{43,47,50,55,59,65}),"Numpad + with 5 gives G7 320001");guitar.keyUp(KeyEvent.VK_ADD);
     check(Arrays.equals(guitar.notesForKey('A'),new int[]{48}) && Arrays.equals(guitar.notesForKey('K'),new int[]{60}) && Arrays.equals(guitar.notesForKey('W'),new int[]{49}),"Guitar letters play one note each like the piano");
     pressed.clear();key(guitar,'6',true);key(guitar,KeyEvent.VK_MINUS,true);key(guitar,'6',false);key(guitar,KeyEvent.VK_MINUS,false);
     check(pressed.size()==1 && pressed.get(0).length==5 && Arrays.stream(pressed.get(0)).anyMatch(p->p==61),"Pressing '-' after the number keeps the major chord that is already sounding");

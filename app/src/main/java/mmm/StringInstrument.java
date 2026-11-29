@@ -21,6 +21,19 @@ public final class StringInstrument extends PlayableSurface {
   private static final int[][] MINOR={
       {-1,48,55,60,63,67},{-1,-1,50,57,62,65},{40,47,52,55,59,64},{41,48,53,56,60,65},{43,50,55,58,62,67},
       {-1,45,52,57,60,64},{-1,47,54,59,62,66},{-1,46,53,58,61,65},{42,49,54,57,61,66},{-1,49,56,61,64,68}};
+  private static final int[][] SEVENTH={
+      {-1,48,52,58,60,64},{-1,-1,50,57,60,66},{40,47,50,56,59,64},{41,48,51,57,60,65},{43,47,50,55,59,65},
+      {-1,45,52,55,61,64},{-1,47,51,57,59,66},{-1,46,53,56,62,65},{42,49,52,58,61,66},{-1,49,56,59,65,68}};
+  private static final int[][] MINOR_SEVENTH={
+      {-1,48,55,58,63,67},{-1,-1,50,57,60,65},{40,47,52,55,62,64},{41,48,51,56,60,65},{43,50,53,58,62,67},
+      {-1,45,52,55,60,64},{-1,47,54,57,62,66},{-1,46,53,56,61,65},{42,49,52,57,61,66},{-1,49,56,59,64,68}};
+  /** 0 major, 1 minor ('-'), 2 seventh ('='), 3 minor seventh ('-' and '='). */
+  private static int[][] shapes(int quality){return switch(quality){case 1->MINOR;case 2->SEVENTH;case 3->MINOR_SEVENTH;default->MAJOR;};}
+  private static String suffix(int quality){return switch(quality){case 1->"m";case 2->"7";case 3->"m7";default->"";};}
+  private static boolean seventhKey(int code){return code==java.awt.event.KeyEvent.VK_EQUALS||code==java.awt.event.KeyEvent.VK_ADD;}
+  private final Set<Integer> seventhKeys=new HashSet<>();
+  /** Chord quality from the modifier keys currently held. */
+  public int quality(){return (minor()?1:0)+(seventhKeys.isEmpty()?0:2);}
   private static int chordIndex(int code) {
     if(code>=java.awt.event.KeyEvent.VK_1&&code<=java.awt.event.KeyEvent.VK_9)return code-java.awt.event.KeyEvent.VK_1;
     if(code==java.awt.event.KeyEvent.VK_0)return 9;
@@ -29,7 +42,7 @@ public final class StringInstrument extends PlayableSurface {
     return -1;
   }
   private static boolean minorKey(int code){return code==java.awt.event.KeyEvent.VK_MINUS||code==java.awt.event.KeyEvent.VK_SUBTRACT;}
-  private final Map<Integer,Boolean> heldQuality=new HashMap<>();
+  private final Map<Integer,Integer> heldQuality=new HashMap<>();
   private int minorKeys;
   /** True while '-' is held, or for the chord a held number key started. */
   public boolean minor(){return minorKeys>0;}
@@ -51,7 +64,7 @@ public final class StringInstrument extends PlayableSurface {
     note.addActionListener(e->{releaseAll();chords=false;repaint();requestFocusInWindow();});
     lower=Theme.secondary("‹",()->shiftOctave(-1));higher=Theme.secondary("›",()->shiftOctave(1));
     lower.setFocusable(false);higher.setFocusable(false);lower.setToolTipText("한 옥타브 낮게");higher.setToolTipText("한 옥타브 높게");
-    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · - 누른 채 숫자 = 마이너");keys.setForeground(bass?new Color(200,200,198):new Color(90,52,20));
+    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · - 마이너 · = 7th · - = 함께 m7");keys.setForeground(bass?new Color(200,200,198):new Color(90,52,20));
     JPanel controls=Theme.row(keys,lower,range,higher,chord,note);controls.setOpaque(false);bar.add(controls,BorderLayout.EAST);add(bar,BorderLayout.NORTH);
     getInputMap().put(KeyStroke.getKeyStroke("LEFT"),"lower");getActionMap().put("lower",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(-1);}});
     getInputMap().put(KeyStroke.getKeyStroke("RIGHT"),"higher");getActionMap().put("higher",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(1);}});
@@ -67,17 +80,17 @@ public final class StringInstrument extends PlayableSurface {
   private int boardTop(){return 92;}
   private int boardBottom(){return Math.max(boardTop()+65,getHeight()-18);}
   private int rowY(int row){return boardTop()+24+row*Math.max(1,boardBottom()-boardTop()-48)/Math.max(1,strings()-1);}
-  private int[] chord(int index){return chord(index,minor());}
-  private int[] chord(int index,boolean minor) {
+  private int[] chord(int index){return chord(index,quality());}
+  private int[] chord(int index,int quality) {
     if(bass)return new int[]{BASS_ROOTS[index]+octave};
-    return Arrays.stream((minor?MINOR:MAJOR)[index]).filter(p->p>=0).map(p->p+octave).toArray();
+    return Arrays.stream(shapes(quality)[index]).filter(p->p>=0).map(p->p+octave).toArray();
   }
   private static final int[] OPEN_GUITAR={64,59,55,50,45,40}, OPEN_BASS={43,38,33,28};
   private int[] open(){return bass?OPEN_BASS:OPEN_GUITAR;}
   private int stringPitch(int row,int column) {
     if(!chords)return open()[row]+column+octave;
-    if(bass){int third=minor()?3:4;int[] intervals={12,7,third,0};return BASS_ROOTS[column]+intervals[row]+octave;}
-    int p=(minor()?MINOR:MAJOR)[column][5-row];return p<0?-1:p+octave;
+    if(bass){int third=minor()?3:4;int top=seventhKeys.isEmpty()?12:minor()?10:10;int[] intervals={top,7,third,0};return BASS_ROOTS[column]+intervals[row]+octave;}
+    int p=shapes(quality())[column][5-row];return p<0?-1:p+octave;
   }
   /** Single note for a letter key, or -1. */
   private int letterPitch(int code) {
@@ -89,17 +102,19 @@ public final class StringInstrument extends PlayableSurface {
     int letter=letterPitch(code);if(letter>=0)return new int[]{letter};
     int index=chordIndex(code);return index<0?new int[0]:chord(index);
   }
-  @Override public boolean playsKey(int code){return minorKey(code)||super.playsKey(code);}
+  @Override public boolean playsKey(int code){return minorKey(code)||seventhKey(code)||super.playsKey(code);}
   @Override public boolean keyDown(int code) {
-    if(minorKey(code)){if(!heldQuality.containsKey(code)){heldQuality.put(code,true);minorKeys++;repaint();}return true;}
-    int index=chordIndex(code);if(index>=0&&!keyHeld(code))heldQuality.put(code,minor());
+    if(minorKey(code)){if(!heldQuality.containsKey(code)){heldQuality.put(code,1);minorKeys++;repaint();}return true;}
+    if(seventhKey(code)){if(seventhKeys.add(code))repaint();return true;}
+    int index=chordIndex(code);if(index>=0&&!keyHeld(code))heldQuality.put(code,quality());
     return super.keyDown(code);
   }
   @Override public boolean keyUp(int code) {
     if(minorKey(code)){if(heldQuality.remove(code)!=null){minorKeys=Math.max(0,minorKeys-1);repaint();}return true;}
+    if(seventhKey(code)){if(seventhKeys.remove(code))repaint();return true;}
     heldQuality.remove(code);return super.keyUp(code);
   }
-  @Override public void releaseAll(){heldQuality.clear();minorKeys=0;super.releaseAll();}
+  @Override public void releaseAll(){heldQuality.clear();minorKeys=0;seventhKeys.clear();super.releaseAll();}
   /** Fret position (row, fret) used to show a single letter note, or null when it is off the neck. */
   private Position fretFor(int pitch) {
     int best=-1,fret=99;
@@ -136,7 +151,7 @@ public final class StringInstrument extends PlayableSurface {
     }
     if(chords){int code=heldChord(column);if(code<0)return false;
       if(bass)return row==strings()-1;
-      return (Boolean.TRUE.equals(heldQuality.get(code))?MINOR:MAJOR)[column][5-row]>=0;}
+      return shapes(heldQuality.getOrDefault(code,0))[column][5-row]>=0;}
     for(int code:new int[]{'A','S','D','F','G','H','J','K','W','E','T','Y','U'})
       if(keyHeld(code)){Position at=fretFor(letterPitch(code));if(at!=null&&at.column==column&&at.row==row)return true;}
     return false;
@@ -218,7 +233,7 @@ public final class StringInstrument extends PlayableSurface {
         if(Set.of(3,5,7,9,12).contains(column)){g.setColor(bass?new Color(230,230,228):new Color(250,240,220));g.fillOval(cx-4,(top+bottom)/2-4,8,8);}
       }
       g.setColor(text());g.setFont(Theme.font(chords?16:12,chords));
-      centered(g,chords?CHORDS[column]+(minor()?"m":""):Integer.toString(column),cx,78);
+      centered(g,chords?CHORDS[column]+suffix(quality()):Integer.toString(column),cx,78);
       if(chords){g.setFont(Theme.font(11,true));g.setColor(quiet());centered(g,Integer.toString((column+1)%10),cx,bottom-4);}
     }
     for(int row=0;row<strings();row++) {
