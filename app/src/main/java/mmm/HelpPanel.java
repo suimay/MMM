@@ -13,21 +13,31 @@ import mmm.Model.*;
 /** In-app, hands-on guide. All practice notes stay in this panel, never in a repository. */
 public final class HelpPanel extends JPanel {
   private static final String[] TOPICS = {
-    "처음 시작하기", "저장과 기록", "궁금한 점"
+    "처음 시작하기", "악기와 연주", "소리 다듬기", "저장과 기록", "궁금한 점"
   };
   private static final String[] HINTS = {
-    "한 마디의 흐름", "하루가 한 주가 되도록", "단축키와 사용 팁"
+    "한 마디의 흐름", "직접 눌러 들어보기", "모양으로 소리 읽기", "하루가 한 주가 되도록", "단축키와 사용 팁"
   };
   private final MMM app;
-  private int topic;
+  private int topic, instrument;
   private final JPanel pages = new JPanel(new CardLayout());
   private final List<JToggleButton> topics = new ArrayList<>();
   private final JButton previous = Theme.button("‹ 이전", () -> showTopic(topic - 1));
   private final JButton next = Theme.dark("다음 ›", () -> showTopic((topic + 1) % TOPICS.length));
   private final JLabel progress = Theme.muted("");
   private final List<JScrollPane> scrolls = new ArrayList<>();
+  private final JPanel instruments = new JPanel(new CardLayout());
+  final Piano piano;
+  final StringInstrument bass, guitar;
+  final DrumKit drums;
+  final List<NoteEvent> practice = new ArrayList<>(List.of(new NoteEvent(0, 960, 60, 80)));
+  final JSlider duration = new JSlider(1, 16, 8), pitch = new JSlider(Model.MIN_PITCH, Model.MAX_PITCH, 60), velocity = new JSlider(1, 127, 80);
+  final NoteCanvas canvas;
+  private final JLabel soundValue = Theme.muted("");
+  private boolean updating;
   private final Overview overview = new Overview();
   private final WeekPicture weekPicture = new WeekPicture();
+  private final javax.swing.Timer animation;
 
   public HelpPanel(MMM app, Runnable library) {
     super(new BorderLayout(20, 18));
@@ -71,8 +81,21 @@ public final class HelpPanel extends JPanel {
     side.add(links, BorderLayout.SOUTH);
     add(side, BorderLayout.WEST);
 
+    piano = new Piano(() -> false, p -> press(new int[]{p}), p -> app.midi.off(p));
+    Consumer<int[]> release = notes -> { for (int note : notes) app.midi.off(note); };
+    bass = new StringInstrument(true, this::press, release);
+    guitar = new StringInstrument(false, this::press, release);
+    drums = new DrumKit(this::press, release);
+    canvas = new NoteCanvas(() -> List.copyOf(practice), true,
+        (index, note) -> { practice.set(0, note); updateControls(); },
+        index -> { canvasSelection(index); });
+    canvas.setName("help-practice-canvas");
+    canvas.selected = 0;
+    canvas.setToolTipText("연습용 소리예요. 몸통을 끌어 위치와 높이를, 끝을 끌어 길이를 바꿔보세요.");
+
     JPanel content = new JPanel(new BorderLayout(0, 12));
-    page(0, intro()); page(1, saving()); page(2, questions());
+    page(0, intro()); page(1, playing()); page(2, editing());
+    page(3, saving()); page(4, questions());
     content.add(pages);
     JPanel footer = new JPanel(new BorderLayout());
     footer.setBorder(BorderFactory.createCompoundBorder(
@@ -82,8 +105,15 @@ public final class HelpPanel extends JPanel {
     footer.add(next, BorderLayout.EAST);
     content.add(footer, BorderLayout.SOUTH);
     add(content);
+    animation = new javax.swing.Timer(40, e -> {
+      canvas.playhead = topic == 2 ? app.midi.position() : -1;
+      if (topic == 2) canvas.repaint();
+    });
+    updateControls();
     showTopic(0);
   }
+
+  private void canvasSelection(int index) { canvas.selected = index; canvas.repaint(); }
 
   private void page(int index, JPanel body) {
     JPanel column = new JPanel(new BorderLayout(0, 18));
@@ -108,6 +138,7 @@ public final class HelpPanel extends JPanel {
 
   public void showTopic(int index) {
     if (index < 0 || index >= TOPICS.length) return;
+    stopPractice();
     topic = index;
     topics.get(index).setSelected(true);
     topics.get(index).requestFocusInWindow();
@@ -128,10 +159,60 @@ public final class HelpPanel extends JPanel {
     overview.setPreferredSize(new Dimension(700, 190)); flow.add(overview);
     flow.add(body("연주한 소리가 눈에 보이는 모양이 됩니다. 마음에 들게 다듬고 저장하면, 하루하루가 한 곡으로 이어져요.", 2), BorderLayout.SOUTH);
     JPanel steps = new JPanel(new GridLayout(1, 3, 12, 0));
-    steps.add(step("01", "짧게 연주해요", "악기를 고르고 네 박 안에 오늘의 소리를 담아요.", "소리 체험 열기", app::goHome));
-    steps.add(step("02", "눈으로 다듬어요", "음의 길이, 높낮이, 세기를 모양으로 확인해요.", "단축키 보기", () -> showTopic(2)));
-    steps.add(step("03", "하루를 남겨요", "짧은 메모와 함께 저장하고 한 주를 다시 들어요.", "저장 흐름 보기", () -> showTopic(1)));
+    steps.add(step("01", "짧게 연주해요", "악기를 고르고 네 박 안에 오늘의 소리를 담아요.", "악기 눌러보기", () -> showTopic(1)));
+    steps.add(step("02", "눈으로 다듬어요", "음의 길이, 높낮이, 세기를 모양으로 확인해요.", "소리 모양 만져보기", () -> showTopic(2)));
+    steps.add(step("03", "하루를 남겨요", "짧은 메모와 함께 저장하고 한 주를 다시 들어요.", "저장 흐름 보기", () -> showTopic(3)));
     return stack(flow, steps, notice("어디서든 왼쪽 위 mmm 로고를 누르면 홈으로, ‹ 뒤로가기를 누르면 이전 화면으로 돌아가요."));
+  }
+
+  private JPanel playing() {
+    JPanel card = Theme.card(new BorderLayout(0, 12));
+    JPanel top = new JPanel(new BorderLayout());
+    top.add(Theme.label("악기를 골라 직접 눌러보세요", 20)); top.add(chip("연습용"), BorderLayout.EAST);
+    card.add(top, BorderLayout.NORTH);
+    JPanel center = new JPanel(new BorderLayout(0, 12));
+    JPanel choices = new JPanel(new WrapLayout(4, 3));
+    ButtonGroup group = new ButtonGroup();
+    for (int i = 0; i < MMM.INSTRUMENT_NAMES.length; i++) {
+      int selected = i;
+      JToggleButton b = new JToggleButton(MMM.INSTRUMENT_NAMES[i], ArtAssets.instrument(MMM.PROGRAMS[i], 22));
+      b.setSelected(i == 0); group.add(b); choices.add(b);
+      b.addActionListener(e -> { stopPractice(); instrument = selected; ((CardLayout)instruments.getLayout()).show(instruments, Integer.toString(selected)); });
+    }
+    center.add(choices, BorderLayout.NORTH);
+    JPanel keyboard = new JPanel(new BorderLayout(6, 10));
+    keyboard.add(piano); keyboard.add(Theme.row(
+        Theme.button("‹ 낮은 음", () -> piano.shiftOctave(-1)),
+        Theme.muted("흰 건반 A S D F G H J K · 검은 건반 W E T Y U"),
+        Theme.button("높은 음 ›", () -> piano.shiftOctave(1))), BorderLayout.SOUTH);
+    instruments.add(keyboard, "0"); instruments.add(bass, "1"); instruments.add(guitar, "2"); instruments.add(drums, "3");
+    instruments.setPreferredSize(new Dimension(680, 265)); center.add(instruments);
+    card.add(center);
+    card.add(body("악기 위를 클릭한 뒤 키보드로도 연주할 수 있어요. 기타·베이스는 코드/노트를 바꾸고, 드럼은 각 패드를 눌러보세요.", 2), BorderLayout.SOUTH);
+    JPanel modes = new JPanel(new GridLayout(1, 3, 12, 0));
+    modes.add(info("누른 길이대로", "누르는 동안 모양이 자라고, 손을 떼면 음의 길이가 정해져요. 기본 입력 방식이에요."));
+    modes.add(info("단계 입력", "한 번 누를 때마다 1박씩. 시간 제한 없이 네 박을 채워요."));
+    modes.add(info("4박 녹음", "카운트인 뒤 네 박 동안 연주해요. 입력 방식은 편집기의 ‘연주 설정’에서 바꿔요."));
+    return stack(card, modes, notice("편집기에서는 악기를 연주한 뒤 ‘음 편집’을 눌러 소리 모양을 다듬을 수 있어요."));
+  }
+
+  private JPanel editing() {
+    JPanel card = Theme.card(new BorderLayout(0, 12));
+    JPanel heading = new JPanel(new BorderLayout());
+    heading.add(Theme.label("소리 모양을 직접 바꿔보세요", 20)); heading.add(chip("연습용"), BorderLayout.EAST);
+    card.add(heading, BorderLayout.NORTH);
+    canvas.setPreferredSize(new Dimension(680, 240)); card.add(canvas);
+    JPanel controls = new JPanel(new GridLayout(1, 3, 16, 0));
+    controls.add(slider("길이 · 가로로 길게", duration));
+    controls.add(slider("높낮이 · 위아래로", pitch));
+    controls.add(slider("세기 · 두껍고 얇게", velocity));
+    JPanel lower = stack(controls, Theme.row(Theme.dark("▶ 바꾼 소리 듣기", this::playPractice),
+        Theme.button("정지", this::stopPractice), Theme.button("처음 모양으로", this::resetPractice), soundValue));
+    card.add(lower, BorderLayout.SOUTH);
+    return stack(card,
+        info("몸통은 위치, 끝부분은 길이", "소리 전체를 끌면 시작 시점과 음높이가 바뀝니다. 오른쪽 끝을 끌면 길이를 바꿀 수 있어요. 슬라이더로도 조절해보세요."),
+        info("쉼과 표현도 남길 수 있어요", "‘쉼 1박’은 소리가 없는 시간을 기록합니다. ‘표현 ···’에서는 짧게 끊기, 점점 세게, 쉼으로 바꾸기를 선택할 수 있어요."),
+        notice("이 모양은 녹음 파형이 아니라 음의 길이·높이·세기를 보여주는 그림이에요."));
   }
 
   private JPanel saving() {
@@ -162,11 +243,63 @@ public final class HelpPanel extends JPanel {
         disclosure("저장은 어디에 되나요?", app.service.remote() ? "현재 원격 모드이므로 계정과 곡의 기록은 연결된 서버에 저장됩니다. 다른 기기도 같은 서버 주소로 연결해야 같은 기록을 볼 수 있어요." : "현재 로컬 모드이므로 기록은 이 기기에 저장됩니다. 개발 미리보기·시연 모드·일반 모드는 저장 공간이 나뉘어 있어요. 원격 모드는 서버에 기록합니다."),
         disclosure("감정으로 고른 화음은 내 감정인가요?", "감정 태그는 화음의 분위기를 찾는 참고 표현이에요. 내 감정을 자동으로 진단하지 않으며, 사람과 음색·음역·연주 방식에 따라 다르게 들릴 수 있어요."));
     JTabbedPane details = new JTabbedPane();
-    details.addTab("앱 안내", body("MMM은 악기 연주, 소리 모양 편집, 하루 저장, 주간 감상을 제공해요. 악보·출력에서 인쇄와 MIDI 내보내기를 사용할 수 있어요. 시작 화면에서 소리를 체험하고 오늘의 기록을 만들어보세요.", 5));
+    details.addTab("앱 안내", body("MMM은 악기 연주, 소리 모양 편집, 하루 저장, 주간 감상을 제공해요. 악보·출력에서 인쇄와 MIDI 내보내기를 사용할 수 있어요. 도움말의 연습 소리는 실제 곡의 기록을 바꾸지 않아요.", 5));
     details.addTab("수업 요소 안내", new ComponentGuide());
     details.setPreferredSize(new Dimension(680, 340));
     return stack(shortcuts, answers, details);
   }
+
+  private void press(int[] notes) {
+    if (app.midi.playing() || app.midi.paused()) app.midi.stop();
+    for (int note : notes) app.midi.on(note, MMM.PROGRAMS[instrument], 85);
+  }
+
+  void stopPractice() {
+    piano.releaseAll(); bass.releaseAll(); guitar.releaseAll(); drums.releaseAll();
+    app.midi.stop();
+    canvas.playhead = -1;
+    canvas.repaint();
+  }
+
+  private void updateControls() {
+    updating = true;
+    NoteEvent note = practice.get(0);
+    duration.setValue(note.duration() / Model.GRID); pitch.setValue(note.pitch()); velocity.setValue(note.velocity());
+    soundValue.setText(NoteCanvas.noteName(note.pitch()) + " · " + note.duration() / 480.0 + "박 · 세기 " + note.velocity());
+    updating = false; canvas.repaint();
+  }
+
+  private JPanel slider(String name, JSlider value) {
+    Theme.slider(value);
+    value.setName("help-" + (value == duration ? "duration" : value == pitch ? "pitch" : "velocity"));
+    JPanel group = new JPanel(new BorderLayout(0, 8));
+    group.add(Theme.muted(name), BorderLayout.NORTH); group.add(value);
+    value.addChangeListener(e -> {
+      if (updating) return;
+      stopPractice();
+      NoteEvent old = practice.get(0);
+      int length = Math.min(duration.getValue() * Model.GRID, Model.BAR - old.start());
+      practice.set(0, new NoteEvent(old.start(), length, pitch.getValue(), velocity.getValue()));
+      updateControls();
+    });
+    return group;
+  }
+
+  private void resetPractice() {
+    stopPractice(); practice.set(0, new NoteEvent(0, 960, 60, 80)); canvas.selected = 0; updateControls();
+  }
+
+  private Phrase sample(String author, int program, List<NoteEvent> notes) {
+    return new Phrase("help-practice", author, app.service.today(), 0, 90, program, "", notes);
+  }
+
+  private void playPractice() {
+    stopPractice();
+    app.play(List.of(new MidiEngine.Part(sample("guide", 0, List.copyOf(practice)), 0, 0, 100)), Model.BAR, 90);
+  }
+
+  @Override public void addNotify() { super.addNotify(); if (animation != null) animation.start(); }
+  @Override public void removeNotify() { animation.stop(); stopPractice(); super.removeNotify(); }
 
   private static JPanel stack(Component... children) {
     JPanel stack = new JPanel(new ColumnLayout());
