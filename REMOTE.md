@@ -2,6 +2,10 @@
 
 Java 21 대상 Spring Boot 3.5.16, JDBC, PostgreSQL, Java HttpClient로 구현했다. Swing은 DB에 직접 접속하지 않는다. 로컬·원격 저장은 실행 모드로 구분한다.
 
+## Cloudflare Tunnel로 다른 컴퓨터와 공동 기록
+
+`share-server.cmd`는 별도 데이터 폴더의 Spring Boot/PostgreSQL 서버와 Cloudflare Quick Tunnel을 시작한다. 호스트는 공유 창의 **내 앱 원격으로 열기**, 참여자는 **join-server.cmd**로 같은 HTTPS 주소에 연결한 뒤 초대 코드를 입력한다. [전체 실행 안내](app/docs/CLOUDFLARE-TUNNEL.md)를 참고한다. 주소는 재실행마다 바뀌고 호스트 컴퓨터와 공유 창을 켜 두어야 한다.
+
 ## 같은 컴퓨터에서 공동 기록 확인
 
 소스에서는 `devserver/start.cmd` → `app/remote.cmd` 순서로 실행한다. Windows 실행 ZIP에서는 `start-server.cmd` → `remote.cmd` 순서다. Java 런타임이 필요하고 PostgreSQL은 따로 설치하지 않아도 된다.

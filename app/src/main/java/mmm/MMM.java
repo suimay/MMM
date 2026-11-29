@@ -1360,6 +1360,18 @@ public final class MMM extends JFrame {
             JPanel p = Theme.column();
             p.add(new JLabel((service.remote() ? "이 서버의 공동 곡에 초대 · " : "같은 기기의 로컬 초대 · ") + "발급일부터 7일간 유효"));
             p.add(code);
+            if (service.repository instanceof RemoteRepository remote) {
+              JTextField serverAddress = new JTextField(remote.endpoint(),42);
+              serverAddress.setName("invite-server-address");
+              serverAddress.setEditable(false);
+              p.add(Box.createVerticalStrut(10));
+              p.add(Theme.muted("상대방도 이 서버 주소에 연결해야 초대 코드를 사용할 수 있어요."));
+              p.add(serverAddress);
+              p.add(Theme.button("서버 주소와 코드 함께 복사", () ->
+                  Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                      new java.awt.datatransfer.StringSelection("MMM 공동 곡 초대\n서버 주소: " + remote.endpoint()
+                          + "\n초대 코드: " + value + "\njoin-server.cmd를 실행해 위 주소에 연결한 뒤, 곡 보관함에서 초대 코드를 입력하세요."), null)));
+            }
             p.add(
                 Theme.button(
                     "코드 복사",
@@ -1474,15 +1486,17 @@ public final class MMM extends JFrame {
     }
     Path root = Path.of(System.getProperty("user.home"), ".mmm");
     LocalDate demoDate = null;
+    boolean connect = false;
     String server=System.getenv("MMM_SERVER_URL");
     for (String a : args) {
       if (a.startsWith("--data=")) root = Path.of(a.substring(7));
+      else if (a.equals("--connect")) connect = true;
       else if (a.startsWith("--demo-date=")) demoDate = LocalDate.parse(a.substring(12));
       else if (a.startsWith("--server=")) server=a.substring(9);
       else throw new IllegalArgumentException("알 수 없는 실행 옵션: " + a);
     }
     boolean demo = demoDate != null;
-    boolean remote=server!=null&&!server.isBlank();
+    boolean remote=connect || server!=null&&!server.isBlank();
     if(demo&&remote)throw new IllegalArgumentException("시연 모드와 원격 모드는 함께 사용할 수 없습니다.");
     Clock clock =
         demo
@@ -1491,6 +1505,15 @@ public final class MMM extends JFrame {
                 ZoneId.of("Asia/Seoul"))
             : Clock.system(ZoneId.of("Asia/Seoul"));
     Path directory = root.resolve(remote ? "remote" : demo ? "demo-" + demoDate : "local");
+    if (connect) {
+      String initial = server;
+      SwingUtilities.invokeLater(() -> {
+        Theme.install();
+        new ServerConnection(directory,initial,endpoint ->
+            new MMM(new MusicService(new RemoteRepository(endpoint),clock,false),directory));
+      });
+      return;
+    }
     Repository repository=remote?new RemoteRepository(java.net.URI.create(server)):new LocalRepository(directory);
     MusicService service = new MusicService(repository, clock, demo);
     SwingUtilities.invokeLater(

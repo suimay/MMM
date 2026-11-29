@@ -10,13 +10,16 @@ $stageRoot = [IO.Path]::GetFullPath((Join-Path $buildRoot 'release-m2'))
 if (-not $stageRoot.StartsWith($buildRoot + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid release staging path.' }
 if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
 $release = Join-Path $stageRoot 'MMM-2.6.0-Windows'
-foreach ($folder in @($release,(Join-Path $release 'build'),(Join-Path $release 'server'),(Join-Path $release 'docs'))) {
+foreach ($folder in @($release,(Join-Path $release 'build'),(Join-Path $release 'server'),(Join-Path $release 'docs'),(Join-Path $release 'devserver'))) {
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $requiredFiles[0]) -Destination (Join-Path $release 'build\MMM.jar')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $requiredFiles[1]) -Destination (Join-Path $release 'server\MMM-server.jar')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $requiredFiles[2]) -Destination (Join-Path $release 'server\MMM-dev-server.jar')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\remote.cmd'),(Join-Path $PSScriptRoot 'app\demo.cmd'),(Join-Path $PSScriptRoot 'REMOTE.md'),(Join-Path $PSScriptRoot 'compose.yaml') -Destination $release
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'share-server.cmd'),(Join-Path $PSScriptRoot 'join-server.cmd') -Destination $release
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'devserver\share-server.ps1'),(Join-Path $PSScriptRoot 'devserver\tunnel-common.ps1'),(Join-Path $PSScriptRoot 'devserver\cloudflared-release.json') -Destination (Join-Path $release 'devserver')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\docs\CLOUDFLARE-TUNNEL.md') -Destination (Join-Path $release 'docs')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'devserver\view-logs.cmd'),(Join-Path $PSScriptRoot 'devserver\view-activity-log.ps1') -Destination $release
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\resources\fonts\OFL.txt') -Destination (Join-Path $release 'OFL.txt')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\docs\M2-VERIFICATION.md'),(Join-Path $PSScriptRoot 'app\docs\m2-editor.png'),(Join-Path $PSScriptRoot 'app\docs\m2-reauthenticated-draft.png') -Destination (Join-Path $release 'docs')
@@ -59,6 +62,17 @@ MMM 2.6.0 Windows
 
 Java 21 권장. Java 런타임은 포함하지 않습니다.
 
+다른 컴퓨터와 함께 사용하기:
+1. 서버를 여는 사람은 share-server.cmd → 공유 준비 완료 → 내 앱 원격으로 열기.
+2. 이 서버에서 가입하고 공동 곡을 만든 뒤 초대에서 서버 주소와 코드 함께 복사.
+3. 팀원은 join-server.cmd에서 HTTPS 주소 입력 → 가입/로그인 → 초대 참여에 코드 입력.
+4. 각자 저장 후 공동 곡에서 새로고침하면 서로의 기록을 보고 합주합니다.
+5. 공유 서버 창과 호스트 컴퓨터를 켜 두세요. 재실행하면 새 주소를 전달해야 합니다.
+공유 데이터: 사용자 홈/.mmm/tunnel-server. 기존 로컬 모드 계정과는 별도입니다.
+처음 실행하면 공식 Cloudflare 도구를 내려받고 검증합니다. 관리자 권한은 필요 없습니다.
+docs/CLOUDFLARE-TUNNEL.md에 자세한 안내가 있습니다.
+
+같은 컴퓨터에서만 확인하기:
 1. ZIP 전체를 풀고 start-server.cmd를 실행하세요.
    실제 PostgreSQL 개발 서버가 http://127.0.0.1:8080에서 시작합니다.
 2. remote.cmd를 실행해 회원가입하고 로그인하세요.
@@ -95,7 +109,7 @@ MIDI 전체 128개 음(C-1–G9)을 연주·편집·저장하고 단축키도 �
 기본 HTTP 포트 8080, DB 포트 54329이며 같은 컴퓨터에서만 접속합니다.
 다른 포트/폴더는 --port=18080 --db-port=54330 --data=경로 옵션을 사용합니다.
 
-다른 기기에서 사용할 서버는 server.cmd와 별도 PostgreSQL, HTTPS를 설정하세요.
+상시 운영 서버는 server.cmd와 별도 PostgreSQL, HTTPS를 설정하세요.
 환경 변수와 전체 계약은 REMOTE.md에 있습니다.
 클라이언트 주소 지정: remote.cmd https://서버주소:포트
 개발용 로컬 DB의 trust 인증을 외부 서버에서 사용하지 마세요.
