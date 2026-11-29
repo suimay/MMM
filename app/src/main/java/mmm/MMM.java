@@ -128,6 +128,7 @@ public final class MMM extends JFrame {
     banner.setFont(Theme.font(11, false));
     banner.setBorder(new EmptyBorder(7, 24, 7, 24));
     banner.setForeground(Theme.MUTED);
+    banner.setVisible(false);
     shell.add(banner, BorderLayout.SOUTH);
     Theme.prepare(shell);
     shell.setOpaque(true);
@@ -354,10 +355,10 @@ public final class MMM extends JFrame {
   }
 
   private void updateBanner() {
-    banner.setText(
-        (service.demo ? "시연 · " + service.today() : "서울 · " + service.today())
-            + "    ·    " + service.storageDescription() + "    ·    "
-            + midi.status());
+    // The date/storage footer is hidden; only a sound-device failure is worth interrupting for.
+    boolean silent = midi.status().startsWith("MIDI 장치를 열 수 없음");
+    banner.setText(silent ? "소리 장치를 열 수 없어요 · 화면 편집과 저장은 그대로 할 수 있어요" : "");
+    banner.setVisible(silent);
   }
 
   public void error(Throwable e) {
