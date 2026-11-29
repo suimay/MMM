@@ -247,8 +247,14 @@ public final class EditorPanel extends JPanel {
     JPanel top = Theme.column();
     JPanel tools = new JPanel(new WrapLayout(8, 5));
     for (Component control : new Component[]{new JLabel("악기"), instrument, new JLabel("BPM"), bpm,
-        newTake, performanceToggle, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
-    top.add(tools);
+        newTake, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
+    // The view switch (음 편집 ↔ 연주 화면) sits apart at the far right of the row.
+    JPanel toolRow = new JPanel(new BorderLayout());
+    toolRow.add(tools);
+    JPanel viewSwitch = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 5));
+    viewSwitch.add(performanceToggle);
+    toolRow.add(viewSwitch, BorderLayout.EAST);
+    top.add(toolRow);
     JPanel options =
         Theme.row(
             mode,
