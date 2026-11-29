@@ -49,7 +49,6 @@ public final class MMM extends JFrame {
   private final Path dataPath;
   private javax.swing.Timer viewerTimer;
   private final JLabel breadcrumb = Theme.muted("하루 한 마디");
-  private final JButton back = Theme.button("‹ 보관함", () -> guard(this::library));
   private final JLabel logo = Theme.label("mmm", 25);
   private final JButton previous = Theme.button("‹ 뒤로가기", this::goBack);
   private record ViewedRecord(LocalDate day, String author) {}
@@ -61,7 +60,8 @@ public final class MMM extends JFrame {
   private String navigationUser;
   private int libraryTab;
   private List<EnsembleData.Member> currentMembers = List.of();
-  private Runnable detailBack = this::week;
+  private Runnable detailBack;
+  private Location detailOrigin;
   private final Map<String, List<Phrase>> libraryRecords = new HashMap<>();
 
   public MMM(MusicService service, Path dataPath) {
@@ -81,7 +81,7 @@ public final class MMM extends JFrame {
         Theme.row(
             logo,
             new JSeparator(SwingConstants.VERTICAL),
-            previous, back, breadcrumb);
+            previous, breadcrumb);
     previous.setName("app-back");
     logo.setToolTipText("홈 · 시작 화면으로 이동 · Alt+Home");
     logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -434,13 +434,6 @@ public final class MMM extends JFrame {
           case "S14" -> "소리 일기장";
           default -> "하루 한 마디";
         });
-    back.setVisible(!id.equals("S01") && !id.equals("S04"));
-    for (ActionListener listener : back.getActionListeners()) back.removeActionListener(listener);
-    boolean toWeek =
-        current != null && Set.of("S06", "S07", "S09", "S10", "S11", "S14").contains(id);
-    back.setText(toWeek ? "‹ 주간으로" : "‹ 보관함");
-    back.addActionListener(
-        e -> guard(id.equals("S07") ? detailBack : toWeek ? this::week : this::library));
     cards.removeAll();
     cards.add(panel, id);
     ((CardLayout) cards.getLayout()).show(cards, id);
@@ -460,7 +453,11 @@ public final class MMM extends JFrame {
     stopSound();
     guard(() -> {
       pendingBack = navigationHistory.peekLast();
-      restoreLocation(pendingBack);
+      if (screen.equals("S07") && detailOrigin != null && detailOrigin.equals(pendingBack)) {
+        Runnable restore = detailBack;
+        detailOrigin = null;
+        restore.run();
+      } else restoreLocation(pendingBack);
     });
   }
 
@@ -478,6 +475,8 @@ public final class MMM extends JFrame {
       navigationHistory.clear();
       visibleLocation = null;
       pendingBack = null;
+      detailOrigin = null;
+      detailBack = null;
       libraryTab = 0;
       navigationUser = service.user();
     }
@@ -956,6 +955,7 @@ public final class MMM extends JFrame {
 
   void inspectRecord(Phrase value, LocalDate date, String author, Runnable backAction) {
     detailBack = backAction;
+    detailOrigin = pendingBack == null ? visibleLocation : null;
     EnsembleData.Member member =
         currentMembers.stream()
             .filter(m -> m.id().equals(author))
@@ -994,7 +994,6 @@ public final class MMM extends JFrame {
             () -> play(List.of(new MidiEngine.Part(phrase, 0, 0, 100)), Model.BAR, phrase.bpm())));
     footer.add(
         Theme.row(
-            Theme.button("돌아가기", backAction),
             Theme.button(
                 "MIDI 내보내기",
                 () ->

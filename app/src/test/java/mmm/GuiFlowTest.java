@@ -654,7 +654,7 @@ public final class GuiFlowTest {
             RecordInspector detailView = find(app.getContentPane(), RecordInspector.class);
             detailView.selectNote(0);
             capture("S07-friend");
-            click("돌아가기");
+            click("‹ 뒤로가기");
             check(
                 find(app.getContentPane(), SharedWeekPanel.class) == board,
                 "friend detail returns to same shared board");
@@ -757,7 +757,7 @@ public final class GuiFlowTest {
                 "empty diary search clears stale selection and audition");
             journal.search.setText("");
             journal.openRecord();
-            click("돌아가기");
+            click("‹ 뒤로가기");
             check(
                 find(app.getContentPane(), JournalPanel.class) == journal,
                 "diary detail returns with filters intact");
