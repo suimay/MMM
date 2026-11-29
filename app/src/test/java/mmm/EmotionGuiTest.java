@@ -33,6 +33,29 @@ public final class EmotionGuiTest {
     return null;
   }
 
+  private static Component named(Container parent, String name) {
+    if (name.equals(parent.getName())) return parent;
+    for (Component child : parent.getComponents()) {
+      if (name.equals(child.getName())) return child;
+      if (child instanceof Container container) {
+        Component found = named(container, name);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  private static void press(Container parent, String name) {
+    Component component = named(parent, name);
+    if (!(component instanceof AbstractButton b)) throw new AssertionError("Missing button " + name);
+    b.doClick();
+  }
+
+  private static boolean inWindow(Component component, Window window) {
+    Rectangle bounds = SwingUtilities.convertRectangle(component.getParent(), component.getBounds(), window);
+    return component.isShowing() && new Rectangle(0,0,window.getWidth(),window.getHeight()).contains(bounds);
+  }
+
   private static void edt(Runnable action) throws Exception {
     AtomicReference<Throwable> error = new AtomicReference<>();
     SwingUtilities.invokeAndWait(() -> {
@@ -95,6 +118,7 @@ public final class EmotionGuiTest {
         app.show("S06", editor);
         app.editor = editor;
         app.validate();
+        try { capture(app,"editor-entry.png"); } catch(Exception ex) { throw new RuntimeException(ex); }
       });
       AtomicReference<Throwable> dialogError = new AtomicReference<>();
       edt(() -> {
@@ -106,16 +130,61 @@ public final class EmotionGuiTest {
                 || !(dialog.getContentPane() instanceof EmotionPalette palette)) continue;
             observer.stop();
             try {
-              palette.selectTag("nostalgia_longing");
-              check(palette.chordList.getModel().getSize() == 3, "nostalgia filter has three candidates");
-              check(palette.chordList.getModel().getElementAt(0).symbol().equals("Cm"), "candidates preserve catalog order");
-              palette.chordList.setSelectedIndex(1);
-              check(palette.chordList.getSelectedValue().symbol().equals("Cmaj7"), "select actual Cmaj7 row");
+              check(palette.candidates().size() == 7, "all seven catalog chords are available");
+              check(button(palette,"다정함") == null && button(palette,"몽환적") == null,
+                  "unvalidated tags are absent from the controls");
+              capture(dialog,"all-cards.png");
+              press(palette,"emotion-tag-happiness_joy");
+              check(palette.candidates().size() == 1 && palette.selectedChord().symbol().equals("C"),
+                  "visible joy button filters to C without inventing extra candidates");
+              press(palette,"chord-listen-c_major");
+              check(app.midi.playing() && app.midi.length() == Model.BAR,
+                  "card play starts the real four-beat preview");
+              press(palette,"emotion-tag-tension");
+              check(!app.midi.playing() && palette.candidates().size() == 3,
+                  "changing feeling stops the prior preview and updates candidates");
+              try {
+                palette.selectChord("c_major");
+                throw new AssertionError("out-of-filter chord accepted");
+              } catch (IllegalArgumentException expected) {
+                check(palette.selectedChord().symbol().equals("Caug"), "invalid selection preserves current candidate");
+              }
+              press(palette,"emotion-tag-nostalgia_longing");
+              check(palette.candidates().size() == 3, "nostalgia filter has three candidates");
+              check(palette.candidates().get(0).symbol().equals("Cm"), "candidates preserve catalog order");
+              press(palette,"chord-select-c_major_seventh");
+              check(palette.selectedChord().symbol().equals("Cmaj7"), "select actual Cmaj7 card");
+              press(palette,"chord-listen-c_minor_seventh");
+              check(palette.selectedChord().symbol().equals("Cm7") && app.midi.playing(),
+                  "another card selects and auditions its own chord");
+              press(palette,"chord-listen-c_major_seventh");
+              check(palette.selectedChord().symbol().equals("Cmaj7") && app.midi.playing(),
+                  "switching preview replaces previous chord");
+              check(app.editor.snapshot().equals(base) && !app.editor.dirty,
+                  "filtering, selecting and comparing never change the draft");
+              palette.getActionMap().get("stop-preview").actionPerformed(
+                  new ActionEvent(palette,ActionEvent.ACTION_PERFORMED,"Escape"));
+              check(!app.midi.playing(), "Escape stops card preview");
+              press(palette,"chord-listen-c_major_seventh");
+              press(palette,"chord-listen-c_major_seventh");
+              check(!app.midi.playing(), "pressing the playing card again stops preview");
+              palette.startBeat.setValue(4.0);
+              palette.durationBeats.setValue(1.0);
+              button(palette,"이 코드 넣기").doClick();
+              check(dialog.isShowing() && app.editor.snapshot().equals(base),
+                  "invalid rest-overlap insertion keeps dialog and original draft");
+              check(((JLabel)named(palette,"emotion-status")).getText().contains("넣지 못"),
+                  "insertion error is visible in the palette");
               palette.startBeat.setValue(4.75);
               check(((Number) palette.durationBeats.getValue()).doubleValue() == 0.25,
                   "duration clamps at final quarter beat");
               palette.startBeat.setValue(2.0);
               palette.durationBeats.setValue(2.0);
+              palette.selectChord("c_major_seventh");
+              dialog.validate();
+              Component first=named(palette,"chord-card-c_minor");
+              Component third=named(palette,"chord-card-c_minor_seventh");
+              check(first.getY()==third.getY(),"normal dialog shows three comparison cards in one row");
               capture(dialog, "palette.png");
               JTabbedPane tabs = find(palette, JTabbedPane.class);
               tabs.setSelectedIndex(1);
@@ -126,12 +195,26 @@ public final class EmotionGuiTest {
               tabs.setSelectedIndex(0);
               dialog.setSize(800, 600);
               dialog.validate();
+              first=named(palette,"chord-card-c_minor");
+              third=named(palette,"chord-card-c_minor_seventh");
+              check(third.getY()>first.getY(),"small dialog wraps third card to second row");
+              check(inWindow(button(palette,"이 코드 넣기"),dialog) && inWindow(button(palette,"정지"),dialog)
+                  && inWindow(palette.startBeat,dialog) && inWindow(palette.durationBeats,dialog),
+                  "minimum dialog keeps insertion, stop and placement controls visible");
+              check(named(palette,"chord-select-c_minor").isFocusable()
+                  && named(palette,"chord-listen-c_minor").isFocusable(),
+                  "card selection and listening retain keyboard focus targets");
               capture(dialog, "palette-minimum.png");
+              ((JComponent)third).scrollRectToVisible(new Rectangle(0,0,third.getWidth(),third.getHeight()));
+              dialog.validate();
+              check(named(palette,"chord-listen-c_minor_seventh").getBounds().width>100,
+                  "scrolled final card retains a usable play button");
+              capture(dialog,"palette-minimum-scrolled.png");
               palette.preview();
               check(!app.midi.looping(), "preview temporarily disables repetition");
               palette.stopPreview();
               check(!app.midi.playing(), "stop leaves no running preview");
-              button(palette, "이 화음 넣기").doClick();
+              button(palette, "이 코드 넣기").doClick();
             } catch (Throwable ex) {
               dialogError.set(ex);
               dialog.dispose();
@@ -139,7 +222,7 @@ public final class EmotionGuiTest {
           }
         });
         observer.start();
-        button(app.editor, "감정으로 화음 찾기").doClick();
+        button(app.editor, "어떤 느낌을 담을까요?").doClick();
         observer.stop();
       });
       if (dialogError.get() != null) throw new AssertionError(dialogError.get());
@@ -198,7 +281,7 @@ public final class EmotionGuiTest {
           throw new AssertionError("drum chord accepted");
         } catch (IllegalArgumentException expected) {
           check(percussion.snapshot().empty() && !percussion.dirty, "drum chord rejected without changing draft");
-          check(!button(percussion, "감정으로 화음 찾기").isEnabled(), "drum chord action disabled");
+          check(!button(percussion, "어떤 느낌을 담을까요?").isEnabled(), "drum chord action disabled");
         } finally { percussion.dispose(); }
       });
       System.out.println("PASS: " + checks + " emotion GUI and editor integration checks");

@@ -22,7 +22,7 @@ public final class EditorPanel extends JPanel {
   public final JTextField memo = new JTextField(20);
   private final JSpinner bpm;
   private final JComboBox<String> instrument = new JComboBox<>(MMM.INSTRUMENT_NAMES);
-  private final JButton chordFinder = Theme.button("감정으로 화음 찾기", this::findChord);
+  private final JButton chordFinder = Theme.button("어떤 느낌을 담을까요?", this::findChord);
   private final JCheckBox pentatonic = new JCheckBox("5음계 · 어울리는 음만", false);
   private final JComboBox<String> mode =
       new JComboBox<>(new String[] {"단계 입력 · 1박씩", "실시간 입력 · 4박 녹음", "누른 길이대로 · 바로 입력"});
@@ -651,7 +651,7 @@ public final class EditorPanel extends JPanel {
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
     chordFinder.setEnabled(program != Model.DRUMS);
-    chordFinder.setToolTipText(program == Model.DRUMS ? "화음은 피아노·베이스·기타에서 넣을 수 있어요." : "연구 근거를 확인하고 화음을 추가합니다.");
+    chordFinder.setToolTipText(program == Model.DRUMS ? "화음은 피아노·베이스·기타에서 넣을 수 있어요." : "느낌별 코드 후보를 비교해 듣고, 소리 덩어리로 추가합니다.");
     ((CardLayout)pitchControls.getLayout()).show(pitchControls,program==Model.DRUMS?"drum":"pitch");
     if(pitchCaption!=null)pitchCaption.setText(program==Model.DRUMS?"타악기":"높낮이");
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
