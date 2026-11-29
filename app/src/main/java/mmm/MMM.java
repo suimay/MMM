@@ -48,9 +48,18 @@ public final class MMM extends JFrame {
   private JPanel glass;
   private final Path dataPath;
   private javax.swing.Timer viewerTimer;
-  private final JLabel logo = Theme.label("mmm", 25);
   private final JLabel breadcrumb = Theme.muted("하루 한 마디");
   private final JButton back = Theme.button("‹ 보관함", () -> guard(this::library));
+  private final JLabel logo = Theme.label("mmm", 25);
+  private final JButton previous = Theme.button("‹ 뒤로가기", this::goBack);
+  private record ViewedRecord(LocalDate day, String author) {}
+  private record Location(
+      String screen, String song, LocalDate week, LocalDate day, String author,
+      boolean whole, ViewedRecord record) {}
+  private final Deque<Location> navigationHistory = new ArrayDeque<>();
+  private Location visibleLocation, pendingBack;
+  private String navigationUser;
+  private int libraryTab;
   private List<EnsembleData.Member> currentMembers = List.of();
   private Runnable detailBack = this::week;
   private final Map<String, List<Phrase>> libraryRecords = new HashMap<>();
@@ -70,7 +79,10 @@ public final class MMM extends JFrame {
         new CompoundBorder(new MatteBorder(0, 0, 1, 0, Theme.LINE), new EmptyBorder(8, 20, 8, 20)));
     JPanel identity =
         Theme.row(
-            logo, new JSeparator(SwingConstants.VERTICAL), back, breadcrumb);
+            logo,
+            new JSeparator(SwingConstants.VERTICAL),
+            previous, back, breadcrumb);
+    previous.setName("app-back");
     logo.setToolTipText("홈 · 시작 화면으로 이동 · Alt+Home");
     logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     logo.setFocusable(true);
@@ -85,12 +97,18 @@ public final class MMM extends JFrame {
     logo.getActionMap().put("navigate-home", new AbstractAction() {
       public void actionPerformed(ActionEvent e) { goHome(); }
     });
+    previous.setToolTipText("이전에 보던 화면으로 돌아가기 · Alt+←");
+    previous.setEnabled(false);
+    getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK), "navigate-back");
+    getRootPane().getActionMap().put("navigate-back", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goBack(); }
+    });
     getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
         .put(KeyStroke.getKeyStroke(KeyEvent.VK_HOME, InputEvent.ALT_DOWN_MASK), "navigate-home");
     getRootPane().getActionMap().put("navigate-home", new AbstractAction() {
       public void actionPerformed(ActionEvent e) { goHome(); }
     });
-
     nav.add(identity);
     JButton more = Theme.button("메뉴 ···", () -> {});
     more.addActionListener(
@@ -327,6 +345,7 @@ public final class MMM extends JFrame {
           success.accept(get());
         } catch (Exception e) {
           Throwable cause = e.getCause() != null ? e.getCause() : e;
+          pendingBack = null;
           failure.accept(cause);
         }
         updateBanner();
@@ -388,6 +407,7 @@ public final class MMM extends JFrame {
   }
 
   void show(String id, JPanel panel) {
+    rememberPage(id, panel);
     getRootPane().setDefaultButton(null);
     stopSound();
     if (viewerTimer != null) {
@@ -433,6 +453,90 @@ public final class MMM extends JFrame {
     if (busy) return;
     stopSound();
     guard(this::start);
+  }
+
+  public void goBack() {
+    if (busy || navigationHistory.isEmpty()) return;
+    stopSound();
+    guard(() -> {
+      pendingBack = navigationHistory.peekLast();
+      restoreLocation(pendingBack);
+    });
+  }
+
+  private Location location(String id, JPanel panel) {
+    boolean music = Set.of("S05", "S06", "S07", "S08", "S09", "S10", "S11", "S14").contains(id);
+    return new Location(
+        id, music && current != null ? current.id() : null, music ? week : null,
+        music ? selectedDay : null, music ? selectedAuthor : null,
+        panel instanceof EnsemblePanel mix && mix.whole.isSelected(),
+        panel.getClientProperty("mmm.viewedRecord") instanceof ViewedRecord record ? record : null);
+  }
+
+  private void rememberPage(String id, JPanel panel) {
+    if (!Objects.equals(navigationUser, service.user())) {
+      navigationHistory.clear();
+      visibleLocation = null;
+      pendingBack = null;
+      libraryTab = 0;
+      navigationUser = service.user();
+    }
+    Location next = location(id, panel);
+    if (pendingBack != null) {
+      if (pendingBack.equals(navigationHistory.peekLast())) navigationHistory.removeLast();
+      pendingBack = null;
+    } else if (visibleLocation != null && !visibleLocation.equals(next)) {
+      navigationHistory.addLast(visibleLocation);
+      if (navigationHistory.size() > 50) navigationHistory.removeFirst();
+    }
+    visibleLocation = next;
+    previous.setEnabled(!navigationHistory.isEmpty());
+  }
+
+  private void restoreLocation(Location target) {
+    switch (target.screen()) {
+      case "S01" -> start();
+      case "S02" -> login("");
+      case "S03" -> signup();
+      case "S04" -> library();
+      case "S12" -> settings();
+      case "S13" -> help();
+      default -> {
+        if (target.song() == null) { library(); return; }
+        work(
+            () -> new PreviewData(service.access(target.song()), service.phrases(target.song()),
+                service.participants(target.song()), settings),
+            data -> {
+              current = data.song();
+              currentMembers = data.members();
+              week = target.week();
+              selectedDay = target.day();
+              selectedAuthor = target.author();
+              switch (target.screen()) {
+                case "S06" -> edit(find(data.records(), service.user(), service.today()), service.today());
+                case "S07" -> {
+                  ViewedRecord record = target.record();
+                  inspectRecord(find(data.records(), record.author(), record.day()),
+                      record.day(), record.author(), this::goBack);
+                }
+                case "S09" -> {
+                  EnsemblePanel mix = new EnsemblePanel(this, current, data.records(), currentMembers, week, selectedDay);
+                  mix.whole.setSelected(target.whole());
+                  mix.dates.setEnabled(!target.whole());
+                  for (int i = 0; i < mix.list.getModel().getSize(); i++)
+                    if (mix.list.getModel().getElementAt(i).id().equals(target.author())) mix.list.setSelectedIndex(i);
+                  show("S09", mix);
+                }
+                case "S10" -> showManagement();
+                case "S11" -> showScore();
+                case "S14" -> showJournal(data.records());
+                default -> show(current.shared() ? "S08" : "S05", current.shared()
+                    ? new SharedWeekPanel(this, current, data.records(), currentMembers, week)
+                    : new PersonalWeekPanel(this, current, data.records(), week));
+              }
+            }, failure -> { pendingBack = null; error(failure); });
+      }
+    }
   }
 
   public void stopSound() {
@@ -625,6 +729,8 @@ public final class MMM extends JFrame {
           JTabbedPane tabs = new JTabbedPane();
           tabs.addTab("개인 곡", songList(songs, false));
           tabs.addTab(service.remote() ? "공동 곡 · 원격" : "공동 곡 · 로컬 모의", songList(songs, true));
+          tabs.setSelectedIndex(libraryTab);
+          tabs.addChangeListener(e->libraryTab=tabs.getSelectedIndex());
           p.add(tabs);
           p.add(
               Theme.row(
@@ -897,6 +1003,7 @@ public final class MMM extends JFrame {
                         Model.BAR,
                         phrase.bpm()))));
     p.add(footer, BorderLayout.SOUTH);
+    p.putClientProperty("mmm.viewedRecord", new ViewedRecord(date, author));
     show("S07", p);
     viewerTimer =
         new javax.swing.Timer(
@@ -915,6 +1022,13 @@ public final class MMM extends JFrame {
   void rememberSelection(LocalDate date, String author) {
     selectedDay = date;
     selectedAuthor = author;
+  }
+
+  void rememberSelection(LocalDate date, String author, JPanel source) {
+    rememberSelection(date, author);
+    // A panel being constructed must not overwrite the previous page's saved selection.
+    if (cards.getComponentCount() > 0 && cards.getComponent(0) == source)
+      visibleLocation = location(screen, source);
   }
 
   LocalDate selectedDate(LocalDate monday) {

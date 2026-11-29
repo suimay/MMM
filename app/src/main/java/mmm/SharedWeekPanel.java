@@ -194,7 +194,7 @@ public final class SharedWeekPanel extends JPanel {
     if (row < 0 || row >= members.size() || inspector == null) return;
     selectedMember = members.get(row);
     selectedDate = week.plusDays(Math.max(0, col - 1));
-    app.rememberSelection(selectedDate, selectedMember.id());
+    app.rememberSelection(selectedDate, selectedMember.id(), this);
     selectedPhrase = EnsembleData.find(records, selectedMember.id(), selectedDate);
     boolean future = selectedDate.isAfter(app.service.today());
     status.setText(
