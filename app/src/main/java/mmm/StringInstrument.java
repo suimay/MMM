@@ -1,19 +1,25 @@
 package mmm;
 
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.geom.*;
 import java.util.*;
+import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.*;
 
-/** Matte instrument surface; chord and fret geometry is shared with pointer hit testing. */
+/**
+ * Guitar or bass seen from the front: the neck with 12 frets on the left, the body on the right,
+ * and a row of chord buttons above. Every sounding note is shown where a finger would press it.
+ */
 public final class StringInstrument extends PlayableSurface {
   /** Letters play one note each, laid out like the piano: white A–K, black W E T Y U. */
   private static final String WHITE="ASDFGHJK", BLACK="WETYU";
   private static final int[] WHITE_STEPS={0,2,4,5,7,9,11,12}, BLACK_STEPS={1,3,6,8,10};
-  /** Number keys 1–0 play the most common chords; hold '-' for the minor chord on the same root. */
+  /** Number keys 1–0 play the most common chords; '-' minor, '=' seventh, both minor seventh. */
   private static final String[] CHORDS={"C","D","E","F","G","A","B","Bb","F#","C#"};
   private static final int[] BASS_ROOTS={36,38,28,29,31,33,35,34,30,37};
+  private static final int FRETS=12;
   // Standard open and barre voicings, low E string first; -1 = string not played.
   private static final int[][] MAJOR={
       {-1,48,52,55,60,64},{-1,-1,50,57,62,66},{40,47,52,56,59,64},{41,48,53,57,60,65},{43,47,50,55,59,67},
@@ -44,28 +50,23 @@ public final class StringInstrument extends PlayableSurface {
   private static boolean minorKey(int code){return code==java.awt.event.KeyEvent.VK_MINUS||code==java.awt.event.KeyEvent.VK_SUBTRACT;}
   private final Map<Integer,Integer> heldQuality=new HashMap<>();
   private int minorKeys;
-  /** True while '-' is held, or for the chord a held number key started. */
-  public boolean minor(){return minorKeys>0;}
-  private record Position(int column,int row) {}
+  /** A string position: fret 0–12 on a string row (0 = highest string); row -1 means the chord button row. */
+  record Position(int column,int row) {}
   private final boolean bass;
   private int octave;
-  private boolean chords=true;
   private final JLabel range=Theme.muted("");
   private final JButton lower,higher;
+
   public StringInstrument(boolean bass,Consumer<int[]> press,Consumer<int[]> release) {
     super(press,release);this.bass=bass;setLayout(new BorderLayout());
     getAccessibleContext().setAccessibleName(bass?"베이스 4줄 연주":"기타 6줄 연주");
     JPanel bar=new JPanel(new BorderLayout());bar.setOpaque(false);bar.setBorder(BorderFactory.createEmptyBorder(8,14,6,14));
-    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(bass?new Color(238,236,232):Theme.INK);bar.add(title,BorderLayout.WEST);
-    JToggleButton chord=new JToggleButton("코드",true),note=new JToggleButton("노트");
-    ButtonGroup modes=new ButtonGroup();modes.add(chord);modes.add(note);
-    chord.setFocusable(false);note.setFocusable(false);
-    chord.addActionListener(e->{releaseAll();chords=true;repaint();requestFocusInWindow();});
-    note.addActionListener(e->{releaseAll();chords=false;repaint();requestFocusInWindow();});
+    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(text());bar.add(title,BorderLayout.WEST);
     lower=Theme.secondary("‹",()->shiftOctave(-1));higher=Theme.secondary("›",()->shiftOctave(1));
     lower.setFocusable(false);higher.setFocusable(false);lower.setToolTipText("한 옥타브 낮게");higher.setToolTipText("한 옥타브 높게");
-    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · - 마이너 · = 7th · - = 함께 m7");keys.setForeground(bass?new Color(200,200,198):new Color(90,52,20));
-    JPanel controls=Theme.row(keys,lower,range,higher,chord,note);controls.setOpaque(false);bar.add(controls,BorderLayout.EAST);add(bar,BorderLayout.NORTH);
+    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · - 마이너 · = 7th · - = 함께 m7");keys.setForeground(quiet());
+    range.setForeground(quiet());
+    JPanel controls=Theme.row(keys,lower,range,higher);controls.setOpaque(false);bar.add(controls,BorderLayout.EAST);add(bar,BorderLayout.NORTH);
     getInputMap().put(KeyStroke.getKeyStroke("LEFT"),"lower");getActionMap().put("lower",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(-1);}});
     getInputMap().put(KeyStroke.getKeyStroke("RIGHT"),"higher");getActionMap().put("higher",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(1);}});
     updateRange();
@@ -75,28 +76,40 @@ public final class StringInstrument extends PlayableSurface {
     int next=Math.max(bass?-24:-36,Math.min(bass?72:48,octave+12*Integer.signum(direction)));
     if(next!=octave){releaseAll();octave=next;updateRange();repaint();}requestFocusInWindow();
   }
-  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));range.setForeground(bass?new Color(200,200,198):new Color(90,52,20));lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
+  private void updateRange(){range.setText((octave==0?"기본 음역":(octave>0?"+":"")+octave/12+" 옥타브"));lower.setEnabled(octave>(bass?-24:-36));higher.setEnabled(octave<(bass?72:48));}
   private int strings(){return bass?4:6;}
-  private int boardTop(){return 92;}
-  private int boardBottom(){return Math.max(boardTop()+65,getHeight()-18);}
-  private int rowY(int row){return boardTop()+24+row*Math.max(1,boardBottom()-boardTop()-48)/Math.max(1,strings()-1);}
+
+  // ---- chord, note and key logic -------------------------------------------------------------
+  private static final int[] OPEN_GUITAR={64,59,55,50,45,40}, OPEN_BASS={43,38,33,28};
+  private int[] open(){return bass?OPEN_BASS:OPEN_GUITAR;}
+  public boolean minor(){return minorKeys>0;}
   private int[] chord(int index){return chord(index,quality());}
   private int[] chord(int index,int quality) {
     if(bass)return new int[]{BASS_ROOTS[index]+octave};
     return Arrays.stream(shapes(quality)[index]).filter(p->p>=0).map(p->p+octave).toArray();
   }
-  private static final int[] OPEN_GUITAR={64,59,55,50,45,40}, OPEN_BASS={43,38,33,28};
-  private int[] open(){return bass?OPEN_BASS:OPEN_GUITAR;}
-  private int stringPitch(int row,int column) {
-    if(!chords)return open()[row]+column+octave;
-    if(bass){int third=minor()?3:4;int top=seventhKeys.isEmpty()?12:minor()?10:10;int[] intervals={top,7,third,0};return BASS_ROOTS[column]+intervals[row]+octave;}
-    int p=shapes(quality())[column][5-row];return p<0?-1:p+octave;
+  /** Where a chord is fretted: one position per sounding string. */
+  private List<Position> chordPositions(int index,int quality) {
+    List<Position> result=new ArrayList<>();
+    if(bass){Position root=fretFor(BASS_ROOTS[index]+octave);if(root!=null)result.add(root);return result;}
+    int[] shape=shapes(quality)[index];
+    for(int row=0;row<6;row++){int p=shape[5-row];if(p<0)continue;int fret=p-OPEN_GUITAR[row];
+      if(fret>=0&&fret<=FRETS)result.add(new Position(fret,row));}
+    return result;
   }
+  private boolean muted(int index,int quality,int row){return !bass&&shapes(quality)[index][5-row]<0;}
   /** Single note for a letter key, or -1. */
   private int letterPitch(int code) {
+    if(code<'A'||code>'Z')return -1;
     int white=WHITE.indexOf(code),black=BLACK.indexOf(code);
-    if(code<'A'||code>'Z'||white<0&&black<0)return -1;
+    if(white<0&&black<0)return -1;
     return (bass?36:48)+(white>=0?WHITE_STEPS[white]:BLACK_STEPS[black])+octave;
+  }
+  /** Lowest fret that plays a pitch, preferring the thicker string on ties. */
+  private Position fretFor(int pitch) {
+    int best=-1,fret=99;
+    for(int row=0;row<strings();row++){int f=pitch-open()[row];if(f>=0&&f<=FRETS&&f<=fret){fret=f;best=row;}}
+    return best<0?null:new Position(fret,best);
   }
   @Override protected int[] notesForKey(int code) {
     int letter=letterPitch(code);if(letter>=0)return new int[]{letter};
@@ -115,142 +128,180 @@ public final class StringInstrument extends PlayableSurface {
     heldQuality.remove(code);return super.keyUp(code);
   }
   @Override public void releaseAll(){heldQuality.clear();minorKeys=0;seventhKeys.clear();super.releaseAll();}
-  /** Fret position (row, fret) used to show a single letter note, or null when it is off the neck. */
-  private Position fretFor(int pitch) {
-    int best=-1,fret=99;
-    for(int row=0;row<strings();row++){int f=pitch-octave-open()[row];if(f>=0&&f<=12&&f<fret){fret=f;best=row;}}
-    return best<0?null:new Position(fret,best);
+
+  // ---- geometry shared by drawing and hit testing ---------------------------------------------
+  private static final int LEFT=42, CHIP_TOP=50, CHIP_HEIGHT=40;
+  private int chipRight(){return getWidth()-24;}
+  private int boardTop(){return CHIP_TOP+CHIP_HEIGHT+18;}
+  private int boardBottom(){return Math.max(boardTop()+70,getHeight()-30);}
+  private int nutX(){return LEFT+30;}
+  private int neckEnd(){return Math.max(nutX()+200,(int)(getWidth()*.74));}
+  /** Fret wire x for frets 1–12; spacing shrinks toward the body like a real neck. */
+  private double fretX(int fret) {
+    if(fret<=0)return nutX();
+    double ratio=(1-Math.pow(2,-fret/12.0))/.5;
+    return nutX()+(neckEnd()-nutX())*ratio;
+  }
+  private int rowY(int row){return boardTop()+14+row*Math.max(1,boardBottom()-boardTop()-28)/Math.max(1,strings()-1);}
+  private Rectangle chip(int column) {
+    int width=chipRight()-LEFT,x=LEFT+column*width/CHORDS.length,end=LEFT+(column+1)*width/CHORDS.length;
+    return new Rectangle(x+3,CHIP_TOP,Math.max(1,end-x-6),CHIP_HEIGHT);
+  }
+  /** Centre of a chord button. */
+  public Point chipCenter(int column){Rectangle r=chip(column);return new Point((int)r.getCenterX(),(int)r.getCenterY());}
+  /** Where a finger goes for a fret on a string row; fret 0 sits just left of the nut. */
+  public Point fretCenter(int fret,int row) {
+    double x=fret==0?(LEFT+nutX())/2.0:(fretX(fret-1)+fretX(fret))/2+ (fret==1?2:0);
+    return new Point((int)Math.round(x),rowY(row));
   }
   private Position positionAt(Point point) {
     if(point==null)return null;
-    int count=chords?CHORDS.length:13,left=42,width=Math.max(1,getWidth()-66);
-    if(point.x<left||point.x>=left+width||point.y<52||point.y>boardBottom())return null;
-    int column=Math.min(count-1,(point.x-left)*count/width);
-    if(point.y<boardTop())return new Position(column,-1);
+    if(point.y>=CHIP_TOP&&point.y<CHIP_TOP+CHIP_HEIGHT) {
+      for(int column=0;column<CHORDS.length;column++)if(chip(column).contains(point))return new Position(column,-1);
+      return null;
+    }
+    if(point.x<LEFT-14||point.x>neckEnd()||point.y<boardTop()||point.y>boardBottom())return null;
+    int fret=0;if(point.x>=nutX())for(int f=1;f<=FRETS;f++)if(point.x<fretX(f)){fret=f;break;}
+    if(point.x>=fretX(FRETS))fret=FRETS;
     int row=0;for(int i=1;i<strings();i++)if(Math.abs(point.y-rowY(i))<Math.abs(point.y-rowY(row)))row=i;
-    return new Position(column,row);
+    return new Position(fret,row);
   }
   @Override protected int pointerTarget(Point point) {
-    Position position=positionAt(point);return position==null?0:1+position.column+(position.row+1)*13;
+    Position position=positionAt(point);return position==null?0:1+position.column+(position.row+1)*(FRETS+1);
   }
   @Override protected int[] notesAt(Point point) {
     Position position=positionAt(point);if(position==null)return new int[0];
-    if(position.row<0)return chords?chord(position.column):new int[]{(bass?28:40)+position.column+octave};
-    int pitch=stringPitch(position.row,position.column);return pitch<0?new int[0]:new int[]{pitch};
+    if(position.row<0)return chord(position.column);
+    return new int[]{open()[position.row]+position.column+octave};
   }
+
+  // ---- what is currently fretted --------------------------------------------------------------
   private int heldChord(int column) {
-    for(int code=java.awt.event.KeyEvent.VK_0;code<=java.awt.event.KeyEvent.VK_9;code++)if(chordIndex(code)==column&&keyHeld(code))return code;
-    for(int code=java.awt.event.KeyEvent.VK_NUMPAD0;code<=java.awt.event.KeyEvent.VK_NUMPAD9;code++)if(chordIndex(code)==column&&keyHeld(code))return code;
+    for(int code=KeyEvent.VK_0;code<=KeyEvent.VK_9;code++)if(chordIndex(code)==column&&keyHeld(code))return code;
+    for(int code=KeyEvent.VK_NUMPAD0;code<=KeyEvent.VK_NUMPAD9;code++)if(chordIndex(code)==column&&keyHeld(code))return code;
     return -1;
   }
-  private boolean activeCell(int row,int column) {
+  private boolean chipActive(int column) {
     Position pointer=positionAt(pressedPoint());
-    if(pointer!=null && pointer.column==column) {
-      if(pointer.row==row)return true;
-      if(pointer.row<0 && (chords && !bass || row==strings()-1))return true;
+    return heldChord(column)>=0||pointer!=null&&pointer.row<0&&pointer.column==column;
+  }
+  /** Every fretted position of held chords, held letters and the pointer. */
+  private Set<Position> fretted() {
+    Set<Position> result=new HashSet<>();
+    Position pointer=positionAt(pressedPoint());
+    if(pointer!=null){if(pointer.row<0)result.addAll(chordPositions(pointer.column,quality()));else result.add(pointer);}
+    for(int column=0;column<CHORDS.length;column++){int code=heldChord(column);
+      if(code>=0)result.addAll(chordPositions(column,heldQuality.getOrDefault(code,0)));}
+    for(int code:new int[]{'A','S','D','F','G','H','J','K','W','E','T','Y','U'})
+      if(keyHeld(code)){Position at=fretFor(letterPitch(code)-octave);if(at!=null)result.add(at);}
+    return result;
+  }
+  /** Rows not played by a held guitar chord, to mark with ×. */
+  private Set<Integer> mutedRows() {
+    Set<Integer> rows=new HashSet<>();
+    if(bass)return rows;
+    Position pointer=positionAt(pressedPoint());
+    for(int column=0;column<CHORDS.length;column++){
+      int code=heldChord(column);boolean byPointer=pointer!=null&&pointer.row<0&&pointer.column==column;
+      if(code<0&&!byPointer)continue;int quality=code>=0?heldQuality.getOrDefault(code,0):quality();
+      for(int row=0;row<6;row++)if(muted(column,quality,row))rows.add(row);
     }
-    if(chords){int code=heldChord(column);if(code<0)return false;
-      if(bass)return row==strings()-1;
-      return shapes(heldQuality.getOrDefault(code,0))[column][5-row]>=0;}
-    for(int code:new int[]{'A','S','D','F','G','H','J','K','W','E','T','Y','U'})
-      if(keyHeld(code)){Position at=fretFor(letterPitch(code));if(at!=null&&at.column==column&&at.row==row)return true;}
-    return false;
+    return rows;
   }
-  /** In chord view a held letter lights the string it would be played on. */
-  private boolean stringLit(int row) {
-    if(!chords)return false;
-    for(int code:new int[]{'A','S','D','F','G','H','J','K','W','E','T','Y','U'})
-      if(keyHeld(code)){Position at=fretFor(letterPitch(code));if(at!=null&&at.row==row)return true;}
-    return false;
-  }
-  // Guitar: warm orange spruce top with a round sound hole. Bass: black body, no hole, two pickups.
+
+  // ---- drawing --------------------------------------------------------------------------------
   private static final Color GUITAR_LIGHT=new Color(234,168,86), GUITAR_DARK=new Color(214,140,58),
-      GUITAR_LINE=new Color(120,70,24), HOLE=new Color(38,28,20), BRIDGE=new Color(43,32,24),
-      GUITAR_STRING=new Color(250,222,140), BASS_LIGHT=new Color(52,53,57), BASS_DARK=new Color(24,25,27),
-      BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13);
+      GUITAR_LINE=new Color(110,62,20), HOLE=new Color(38,28,20), BRIDGE=new Color(43,32,24),
+      ROSEWOOD=new Color(58,36,24), ROSEWOOD_DARK=new Color(36,22,14), FRET=new Color(214,210,200),
+      NUT=new Color(240,234,218), GUITAR_STRING=new Color(250,222,140), BASS_LIGHT=new Color(52,53,57),
+      BASS_DARK=new Color(24,25,27), BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13),
+      DOT=new Color(244,206,96);
   private Color text(){return bass?new Color(238,236,232):Theme.INK;}
-  private Color quiet(){return bass?new Color(170,170,168):GUITAR_LINE;}
+  private Color quiet(){return bass?new Color(190,190,188):GUITAR_LINE;}
+
   private void body(Graphics2D g,int w,int h,int top,int bottom) {
     Shape card=new RoundRectangle2D.Double(3,2,w-8,h-9,22,22);
     for(int i=4;i>=1;i--){g.setColor(new Color(35,36,38,5+(4-i)*2));g.fill(new RoundRectangle2D.Double(3+1-i/2.0,2+i,w-8+i/2.0,h-9,22,22));}
     g.setPaint(new GradientPaint(0,0,bass?BASS_LIGHT:GUITAR_LIGHT,0,h,bass?BASS_DARK:GUITAR_DARK));g.fill(card);
     Shape old=g.getClip();g.clip(card);
-    int mid=(top+bottom)/2,span=bottom-top;
+    int mid=(top+bottom)/2,span=bottom-top,neck=neckEnd(),bodyMid=(neck+w-58)/2;
     if(!bass) {
-      // Faint grain, then the rosette and sound hole sitting under the strings.
       g.setStroke(new BasicStroke(1f));
       for(int y=8;y<h;y+=7){g.setColor(new Color(255,236,200,y%21==1?22:12));g.drawLine(0,y,w,y+3);}
-      // Kept between the chord names above and the key letters below so no label is covered.
-      int r=Math.max(20,Math.min((int)(span*.40),Math.min(mid-104,bottom-22-mid))),cx=(int)(w*.64);
-      g.setColor(new Color(90,52,20,70));g.fill(new Ellipse2D.Double(cx-r-9,mid-r-9,2*r+18,2*r+18));
-      g.setColor(GUITAR_LIGHT);g.fill(new Ellipse2D.Double(cx-r-6,mid-r-6,2*r+12,2*r+12));
-      g.setColor(HOLE);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(cx-r-5,mid-r-5,2*r+10,2*r+10));
-      g.setPaint(new RadialGradientPaint(new Point2D.Double(cx,mid),r,new float[]{0f,1f},new Color[]{new Color(14,10,8),HOLE}));
-      g.fill(new Ellipse2D.Double(cx-r,mid-r,2*r,2*r));
+      int r=Math.max(18,Math.min(span/2-6,(w-58-neck)/2-10));
+      g.setColor(new Color(90,52,20,70));g.fill(new Ellipse2D.Double(bodyMid-r-9,mid-r-9,2*r+18,2*r+18));
+      g.setColor(GUITAR_LIGHT);g.fill(new Ellipse2D.Double(bodyMid-r-6,mid-r-6,2*r+12,2*r+12));
+      g.setColor(HOLE);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(bodyMid-r-5,mid-r-5,2*r+10,2*r+10));
+      g.setPaint(new RadialGradientPaint(new Point2D.Double(bodyMid,mid),r,new float[]{0f,1f},new Color[]{new Color(14,10,8),HOLE}));
+      g.fill(new Ellipse2D.Double(bodyMid-r,mid-r,2*r,2*r));
     } else {
-      // Cream pickguard with two pickups and pole pieces: the bass's answer to a sound hole.
-      int gx=(int)(w*.50),gr=w-72,gt=top+4,gb=bottom-18;
-      Path2D guard=new Path2D.Double();
-      guard.moveTo(gx+30,gt);guard.lineTo(gr-20,gt);guard.quadTo(gr,gt,gr,gt+20);
-      guard.lineTo(gr,gb-20);guard.quadTo(gr,gb,gr-20,gb);guard.lineTo(gx+60,gb);
-      guard.curveTo(gx+10,gb,gx-10,mid+30,gx+6,mid);guard.curveTo(gx-6,gt+30,gx,gt,gx+30,gt);guard.closePath();
-      g.setColor(new Color(0,0,0,110));g.fill(AffineTransform.getTranslateInstance(2,3).createTransformedShape(guard));
-      g.setColor(new Color(236,232,224));g.fill(guard);
-      g.setColor(new Color(190,186,178));g.setStroke(new BasicStroke(1.5f));g.draw(guard);
-      for(double at:new double[]{.62,.78}) {
-        int px=(int)(w*at),pw=30,ph=Math.max(24,gb-gt-26);
-        g.setColor(new Color(0,0,0,70));g.fillRoundRect(px-pw/2+1,mid-ph/2+2,pw,ph,12,12);
+      for(double at:new double[]{.38,.68}) {
+        int px=(int)(neck+(w-58-neck)*at),pw=26,ph=span+6;
+        g.setColor(new Color(0,0,0,90));g.fillRoundRect(px-pw/2+2,mid-ph/2+3,pw,ph,12,12);
         g.setColor(PICKUP);g.fillRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
+        g.setColor(new Color(80,80,82));g.drawRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
         for(int row=0;row<strings();row++){int y=rowY(row);g.setColor(new Color(170,170,168));g.fillOval(px-4,y-4,8,8);}
       }
     }
-    // Bridge where the strings end.
     int bx=w-58;
-    g.setColor(bass?new Color(150,150,148):BRIDGE);
-    g.fillRoundRect(bx,top+6,22,Math.max(10,span-12),8,8);
-    if(!bass){g.setColor(new Color(245,240,228));g.fillRect(bx+6,top+10,3,Math.max(6,span-20));}
+    g.setColor(bass?new Color(150,150,148):BRIDGE);g.fillRoundRect(bx,top-4,22,span+8,8,8);
+    if(!bass){g.setColor(new Color(245,240,228));g.fillRect(bx+6,top,3,span);}
+    // The neck: rosewood fretboard, nut, frets and inlays.
+    RoundRectangle2D board=new RoundRectangle2D.Double(LEFT-16,top-8,neck-LEFT+16,span+16,10,10);
+    g.setColor(new Color(0,0,0,70));g.fill(new RoundRectangle2D.Double(LEFT-14,top-4,neck-LEFT+16,span+16,10,10));
+    g.setPaint(new GradientPaint(0,top,ROSEWOOD,0,bottom,ROSEWOOD_DARK));g.fill(board);
+    g.setColor(new Color(255,255,255,8));for(int y=top-6;y<bottom+8;y+=3)g.drawLine(LEFT-14,y,neck,y+1);
+    g.setColor(NUT);g.fillRect(nutX()-5,top-8,6,span+16);
+    for(int fret=1;fret<=FRETS;fret++){int x=(int)Math.round(fretX(fret));
+      g.setColor(new Color(0,0,0,90));g.fillRect(x+1,top-8,2,span+16);g.setColor(FRET);g.fillRect(x-1,top-8,2,span+16);}
+    g.setColor(new Color(236,230,214));
+    for(int fret:new int[]{3,5,7,9}){double cx=(fretX(fret-1)+fretX(fret))/2;g.fill(new Ellipse2D.Double(cx-5,mid-5,10,10));}
+    double twelve=(fretX(11)+fretX(12))/2;
+    g.fill(new Ellipse2D.Double(twelve-5,(top+mid)/2-5,10,10));g.fill(new Ellipse2D.Double(twelve-5,(mid+bottom)/2-5,10,10));
     g.setClip(old);
   }
   @Override protected void paintComponent(Graphics raw) {
     super.paintComponent(raw);Graphics2D g=Theme.graphics(raw);
     int w=getWidth(),h=getHeight(),top=boardTop(),bottom=boardBottom();
     body(g,w,h,top,bottom);
-    int count=chords?CHORDS.length:13,left=42,width=Math.max(1,w-66);
-    for(int column=0;column<count;column++) {
-      int x=left+column*width/count,end=left+(column+1)*width/count,cx=(x+end)/2;
-      boolean active=false;for(int row=0;row<strings();row++)active|=activeCell(row,column);
-      if(chords) {
-        Shape strip=new RoundRectangle2D.Double(x+3,57,Math.max(1,end-x-7),bottom-54,12,12);
-        g.setColor(active?new Color(Theme.ACCENT_LIGHT.getRed(),Theme.ACCENT_LIGHT.getGreen(),Theme.ACCENT_LIGHT.getBlue(),bass?120:150)
-            :new Color(255,255,255,bass?10:26));
-        g.fill(strip);
-        g.setStroke(new BasicStroke(active?2f:1f));
-        g.setColor(active?Theme.ACCENT_LIGHT:new Color(255,255,255,bass?30:60));g.draw(strip);
-      } else {
-        g.setColor(column==0?(bass?new Color(225,225,222):new Color(250,240,220)):new Color(quiet().getRed(),quiet().getGreen(),quiet().getBlue(),bass?120:150));
-        g.setStroke(new BasicStroke(column==0?4:1.5f));
-        g.drawLine(x,top,x,bottom);
-        if(Set.of(3,5,7,9,12).contains(column)){g.setColor(bass?new Color(230,230,228):new Color(250,240,220));g.fillOval(cx-4,(top+bottom)/2-4,8,8);}
-      }
-      g.setColor(text());g.setFont(Theme.font(chords?16:12,chords));
-      centered(g,chords?CHORDS[column]+suffix(quality()):Integer.toString(column),cx,78);
-      if(chords){g.setFont(Theme.font(11,true));g.setColor(quiet());centered(g,Integer.toString((column+1)%10),cx,bottom-4);}
+    // Chord buttons.
+    int quality=quality();
+    for(int column=0;column<CHORDS.length;column++) {
+      Rectangle r=chip(column);boolean active=chipActive(column);
+      RoundRectangle2D shape=new RoundRectangle2D.Double(r.x,r.y,r.width,r.height,14,14);
+      g.setColor(active?Theme.ACCENT_LIGHT:bass?new Color(255,255,255,18):new Color(255,250,240,90));g.fill(shape);
+      g.setStroke(new BasicStroke(active?2f:1f));g.setColor(active?Theme.ACCENT_INK:bass?new Color(255,255,255,50):new Color(120,70,24,70));g.draw(shape);
+      g.setColor(active?Theme.ACCENT_INK:text());g.setFont(Theme.font(15,true));
+      centered(g,CHORDS[column]+suffix(quality),r.x+r.width/2,r.y+19);
+      g.setFont(Theme.font(10,true));g.setColor(active?Theme.ACCENT_INK:quiet());
+      centered(g,Integer.toString((column+1)%10),r.x+r.width/2,r.y+r.height-6);
     }
+    Set<Position> fretted=fretted();Set<Integer> muted=mutedRows();
+    Set<Integer> sounding=new HashSet<>();for(Position p:fretted)sounding.add(p.row);
     for(int row=0;row<strings();row++) {
       int y=rowY(row);float thickness=(bass?2.2f:1f)+row*(bass?.45f:.25f);
-      if(stringLit(row)){g.setStroke(new BasicStroke(thickness+9,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(Theme.ACCENT_LIGHT.getRed(),Theme.ACCENT_LIGHT.getGreen(),Theme.ACCENT_LIGHT.getBlue(),170));g.drawLine(left,y,w-36,y);}
-      g.setStroke(new BasicStroke(thickness+1));g.setColor(new Color(0,0,0,bass?120:70));g.drawLine(left,y+2,w-36,y+2);
-      g.setStroke(new BasicStroke(thickness));g.setColor(bass?BASS_STRING:GUITAR_STRING);g.drawLine(left,y,w-36,y);
-      g.setColor(bass?new Color(120,120,118):new Color(245,240,228));g.fillOval(w-51,y-3,6,6); // bridge pin
-      g.setColor(quiet());g.setFont(Theme.font(11,true));g.drawString(Integer.toString(row+1),18,y+4);
-      for(int column=0;column<count;column++)if(activeCell(row,column)) {
-        int cx=left+(2*column+1)*width/(2*count);
-        g.setColor(Theme.HIGHLIGHT);g.fillOval(cx-10,y-10,20,20);
-        Theme.surface(g,cx-8,y-8,16,16,16,true,true);
-        g.setColor(Theme.ORANGE);g.fillOval(cx-4,y-4,8,8);
+      if(sounding.contains(row)){
+        final int r0=row;int from=fretted.stream().filter(p->p.row==r0).mapToInt(p->fretCenter(p.column,r0).x).min().orElse(nutX());
+        g.setStroke(new BasicStroke(thickness+6,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(DOT.getRed(),DOT.getGreen(),DOT.getBlue(),110));g.drawLine(from,y,w-36,y);
       }
+      g.setStroke(new BasicStroke(thickness+1));g.setColor(new Color(0,0,0,bass?120:80));g.drawLine(LEFT-14,y+2,w-36,y+2);
+      g.setStroke(new BasicStroke(thickness));g.setColor(sounding.contains(row)?DOT:bass?BASS_STRING:GUITAR_STRING);g.drawLine(LEFT-14,y,w-36,y);
+      g.setColor(bass?new Color(120,120,118):new Color(245,240,228));g.fillOval(w-51,y-3,6,6);
+      g.setColor(quiet());g.setFont(Theme.font(11,true));
+      g.drawString(bass?new String[]{"G","D","A","E"}[row]:new String[]{"E","B","G","D","A","E"}[row],18,y+4);
+      if(muted.contains(row)){g.setColor(new Color(240,236,226));g.setStroke(new BasicStroke(2f));int mx=(LEFT+nutX())/2;
+        g.drawLine(mx-5,y-5,mx+5,y+5);g.drawLine(mx-5,y+5,mx+5,y-5);}
     }
+    // Finger dots where each note is fretted.
+    for(Position p:fretted){Point c=fretCenter(p.column,p.row);
+      g.setColor(new Color(0,0,0,90));g.fillOval(c.x-10,c.y-8,20,20);
+      g.setColor(DOT);g.fillOval(c.x-10,c.y-10,20,20);
+      g.setColor(Theme.ACCENT_INK);g.setStroke(new BasicStroke(1.4f));g.drawOval(c.x-10,c.y-10,20,20);
+      g.setColor(Theme.ORANGE);g.fillOval(c.x-4,c.y-4,8,8);}
+    // Fret numbers under the neck.
+    g.setFont(Theme.font(10,true));g.setColor(quiet());
+    for(int fret:new int[]{1,3,5,7,9,12})centered(g,Integer.toString(fret),(int)((fretX(fret-1)+fretX(fret))/2),bottom+20);
     if(hasFocus())Theme.focus(g,w,h,20);g.dispose();
   }
 }
