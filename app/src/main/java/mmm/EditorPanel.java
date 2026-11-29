@@ -272,7 +272,13 @@ public final class EditorPanel extends JPanel {
     top.add(Theme.row(disclose, chordFinder,
         Theme.muted("4/4 · 한 마디 · 1/4박 맞춤")));
     top.add(options);
-    center.add(top, BorderLayout.NORTH);
+    JPanel header = new JPanel(new BorderLayout(14, 0));
+    VolumeKnob knob = new VolumeKnob(inputVelocity.getModel(), 90);
+    JPanel knobHolder = new JPanel(new BorderLayout());
+    knobHolder.add(knob, BorderLayout.NORTH);
+    header.add(knobHolder, BorderLayout.WEST);
+    header.add(top);
+    center.add(header, BorderLayout.NORTH);
     canvas =
         new NoteCanvas(
             () -> notes,
