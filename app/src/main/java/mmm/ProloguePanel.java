@@ -34,11 +34,11 @@ public final class ProloguePanel extends JPanel {
     title.add(Theme.muted("세 개의 소리를 눌러 듣고, 높이와 길이를 바꿔 나만의 시작을 만들어 보세요."));
     JPanel header = new JPanel(new BorderLayout());
     header.add(title);
-    JPanel account = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+    JPanel account = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     boolean signedIn = app.service.user() != null;
-    account.add(Theme.secondary(
-        signedIn ? "내 보관함" : app.service.demo ? "샘플 바로 듣기" : "로그인",
-        signedIn ? begin : sample));
+    account.add(Theme.button("처음이라면 · 1분 도움말", help));
+    account.add(Theme.primary("오늘 기록 시작", begin));
+    if (!signedIn) account.add(Theme.secondary(app.service.demo ? "샘플 바로 듣기" : "로그인", sample));
     header.add(account, BorderLayout.EAST);
     add(header, BorderLayout.NORTH);
     JPanel body = new JPanel(new BorderLayout(8, 8));
@@ -61,11 +61,6 @@ public final class ProloguePanel extends JPanel {
       if (c instanceof JComponent j) j.setAlignmentX(Component.LEFT_ALIGNMENT);
     body.add(lower, BorderLayout.SOUTH);
     add(body);
-    add(
-        Theme.row(
-            Theme.primary("오늘 기록 시작", begin),
-            Theme.button("처음이라면 · 1분 도움말", help)),
-        BorderLayout.SOUTH);
     pitch.setName("logo-pitch");
     duration.setName("logo-duration");
     Theme.slider(pitch);
