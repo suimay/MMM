@@ -237,29 +237,34 @@ public final class StringInstrument extends PlayableSurface {
   }
 
   // ---- drawing --------------------------------------------------------------------------------
-  private static final Color GUITAR_LIGHT=new Color(234,168,86),
+  private static final Color GUITAR_LIGHT=new Color(234,168,86), GUITAR_DARK=new Color(214,140,58),
       GUITAR_LINE=new Color(110,62,20), HOLE=new Color(38,28,20), BRIDGE=new Color(43,32,24),
-      ROSEWOOD=new Color(58,36,24), FRET=new Color(214,210,200),
+      ROSEWOOD=new Color(58,36,24), ROSEWOOD_DARK=new Color(36,22,14), FRET=new Color(214,210,200),
       NUT=new Color(240,234,218), GUITAR_STRING=new Color(250,222,140), BASS_LIGHT=new Color(52,53,57),
-      BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13),
+      BASS_DARK=new Color(24,25,27), BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13),
       DOT=new Color(244,206,96);
   private Color text(){return bass?new Color(238,236,232):Theme.INK;}
   private Color quiet(){return bass?new Color(190,190,188):GUITAR_LINE;}
 
   private void body(Graphics2D g,int w,int h,int top,int bottom) {
     Shape card=new RoundRectangle2D.Double(3,2,w-8,h-9,22,22);
-    g.setColor(bass?BASS_LIGHT:GUITAR_LIGHT);g.fill(card);
+    for(int i=4;i>=1;i--){g.setColor(new Color(35,36,38,5+(4-i)*2));g.fill(new RoundRectangle2D.Double(3+1-i/2.0,2+i,w-8+i/2.0,h-9,22,22));}
+    g.setPaint(new GradientPaint(0,0,bass?BASS_LIGHT:GUITAR_LIGHT,0,h,bass?BASS_DARK:GUITAR_DARK));g.fill(card);
     Shape old=g.getClip();g.clip(card);
     int mid=(top+bottom)/2,span=bottom-top,neck=neckEnd(),bodyMid=(neck+w-58)/2;
     if(!bass) {
+      g.setStroke(new BasicStroke(1f));
+      for(int y=8;y<h;y+=7){g.setColor(new Color(255,236,200,y%21==1?22:12));g.drawLine(0,y,w,y+3);}
       int r=Math.max(18,Math.min(span/2-6,(w-58-neck)/2-10));
+      g.setColor(new Color(90,52,20,70));g.fill(new Ellipse2D.Double(bodyMid-r-9,mid-r-9,2*r+18,2*r+18));
       g.setColor(GUITAR_LIGHT);g.fill(new Ellipse2D.Double(bodyMid-r-6,mid-r-6,2*r+12,2*r+12));
       g.setColor(HOLE);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(bodyMid-r-5,mid-r-5,2*r+10,2*r+10));
-      g.setColor(HOLE);
+      g.setPaint(new RadialGradientPaint(new Point2D.Double(bodyMid,mid),r,new float[]{0f,1f},new Color[]{new Color(14,10,8),HOLE}));
       g.fill(new Ellipse2D.Double(bodyMid-r,mid-r,2*r,2*r));
     } else {
       for(double at:new double[]{.38,.68}) {
         int px=(int)(neck+(w-58-neck)*at),pw=26,ph=span+6;
+        g.setColor(new Color(0,0,0,90));g.fillRoundRect(px-pw/2+2,mid-ph/2+3,pw,ph,12,12);
         g.setColor(PICKUP);g.fillRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
         g.setColor(new Color(80,80,82));g.drawRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
         for(int row=0;row<strings();row++){int y=rowY(row);g.setColor(new Color(170,170,168));g.fillOval(px-4,y-4,8,8);}
@@ -270,10 +275,12 @@ public final class StringInstrument extends PlayableSurface {
     if(!bass){g.setColor(new Color(245,240,228));g.fillRect(bx+6,top,3,span);}
     // The neck: rosewood fretboard, nut, frets and inlays.
     RoundRectangle2D board=new RoundRectangle2D.Double(LEFT-16,top-8,neck-LEFT+16,span+16,10,10);
-    g.setColor(ROSEWOOD);g.fill(board);
+    g.setColor(new Color(0,0,0,70));g.fill(new RoundRectangle2D.Double(LEFT-14,top-4,neck-LEFT+16,span+16,10,10));
+    g.setPaint(new GradientPaint(0,top,ROSEWOOD,0,bottom,ROSEWOOD_DARK));g.fill(board);
+    g.setColor(new Color(255,255,255,8));for(int y=top-6;y<bottom+8;y+=3)g.drawLine(LEFT-14,y,neck,y+1);
     g.setColor(NUT);g.fillRect(nutX()-5,top-8,6,span+16);
     for(int fret=1;fret<=FRETS;fret++){int x=(int)Math.round(fretX(fret));
-      g.setColor(FRET);g.fillRect(x-1,top-8,2,span+16);}
+      g.setColor(new Color(0,0,0,90));g.fillRect(x+1,top-8,2,span+16);g.setColor(FRET);g.fillRect(x-1,top-8,2,span+16);}
     g.setColor(new Color(236,230,214));
     for(int fret:new int[]{3,5,7,9,15}){double cx=(fretX(fret-1)+fretX(fret))/2;g.fill(new Ellipse2D.Double(cx-5,mid-5,10,10));}
     double twelve=(fretX(11)+fretX(12))/2;
@@ -300,6 +307,12 @@ public final class StringInstrument extends PlayableSurface {
     Set<Integer> sounding=new HashSet<>();for(Position p:fretted)sounding.add(p.row);
     for(int row=0;row<strings();row++) {
       int y=rowY(row);float thickness=(bass?2.2f:1f)+row*(bass?.45f:.25f);
+      if(sounding.contains(row)){
+        final int r0=row;int from=fretted.stream().filter(p->p.row==r0).mapToInt(p->fretCenter(p.column,r0).x).min().orElse(nutX());
+        g.setStroke(new BasicStroke(thickness+6,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(DOT.getRed(),DOT.getGreen(),DOT.getBlue(),110));g.drawLine(from,y,w-36,y);
+      }
+      g.setStroke(new BasicStroke(thickness+1));g.setColor(new Color(0,0,0,bass?120:80));g.drawLine(LEFT-14,y+2,w-36,y+2);
       g.setStroke(new BasicStroke(thickness));g.setColor(sounding.contains(row)?DOT:bass?BASS_STRING:GUITAR_STRING);g.drawLine(LEFT-14,y,w-36,y);
       g.setColor(bass?new Color(120,120,118):new Color(245,240,228));g.fillOval(w-51,y-3,6,6);
       g.setColor(quiet());g.setFont(Theme.font(11,true));
@@ -309,6 +322,7 @@ public final class StringInstrument extends PlayableSurface {
     }
     // Finger dots where each note is fretted.
     for(Position p:fretted){Point c=fretCenter(p.column,p.row);
+      g.setColor(new Color(0,0,0,90));g.fillOval(c.x-10,c.y-8,20,20);
       g.setColor(DOT);g.fillOval(c.x-10,c.y-10,20,20);
       g.setColor(Theme.ACCENT_INK);g.setStroke(new BasicStroke(1.4f));g.drawOval(c.x-10,c.y-10,20,20);
       g.setColor(Theme.ORANGE);g.fillOval(c.x-4,c.y-4,8,8);}

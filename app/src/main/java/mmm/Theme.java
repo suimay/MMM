@@ -13,11 +13,11 @@ public final class Theme {
   private Theme() {}
   private static final Font REGULAR = loadFont("/fonts/Pretendard-Regular.otf", Font.PLAIN);
   private static final Font BOLD = loadFont("/fonts/Pretendard-Bold.otf", Font.BOLD);
-  public static final Color PAPER = new Color(246, 245, 241),
-      SURFACE = new Color(255, 254, 251), INK = new Color(47, 48, 50),
-      ACCENT = new Color(190, 195, 235), LINE = new Color(218, 217, 211),
-      MUTED = new Color(103, 104, 106), WASH = new Color(234, 233, 227),
-      GRID = new Color(232, 231, 226), HIGHLIGHT = new Color(255, 255, 255);
+  public static final Color PAPER = new Color(234, 233, 231),
+      SURFACE = new Color(240, 239, 237), INK = new Color(47, 48, 50),
+      ACCENT = new Color(190, 195, 235), LINE = new Color(204, 203, 201),
+      MUTED = new Color(103, 104, 106), WASH = new Color(218, 218, 216),
+      GRID = new Color(224, 223, 221), HIGHLIGHT = new Color(252, 251, 249);
   /** Quiet periwinkle controls; sound shapes carry their own instrument materials. */
   public static final Color ACCENT_LIGHT = new Color(232, 235, 255), ACCENT_DEEP = new Color(91, 98, 159),
       ACCENT_INK = new Color(37, 41, 67), ACCENT_EDGE = new Color(118, 125, 178);
@@ -40,7 +40,7 @@ public final class Theme {
     return g;
   }
 
-  /** Flat paper surfaces; existing bounds and spacing are shared by every caller. */
+  /** Short local shadows, with space reserved by callers; opaque fill, never glass. */
   public static void surface(Graphics2D g, int x, int y, int w, int h, int radius,
                              boolean inset, boolean dark) {
     surface(g, x, y, w, h, radius, inset, dark, false);
@@ -51,20 +51,30 @@ public final class Theme {
   }
   private static void surface(Graphics2D g, int x, int y, int w, int h, int radius,
                               boolean inset, boolean dark, boolean accent) {
-    Color fill = accent ? (inset ? ACCENT_LIGHT : ACCENT)
-        : dark ? (inset ? MUTED : INK) : inset ? WASH : SURFACE;
-    Color edge = accent ? ACCENT_EDGE : dark ? INK : LINE;
-    flatSurface(g, x, y, w, h, radius, fill, edge);
-  }
-  private static void flatSurface(Graphics2D g, int x, int y, int w, int h, int radius,
-                                  Color fill, Color edge) {
     if (w <= 1 || h <= 1) return;
     Shape face = new RoundRectangle2D.Double(x, y, w, h, radius, radius);
-    g.setColor(fill);
+    if (!inset) {
+      for (int i = 4; i >= 1; i--) {
+        g.setColor(new Color(35, 36, 38, 4 + (4-i)*2));
+        g.fillRoundRect(x + 1 - i/2, y + i, w + i/2, h, radius, radius);
+      }
+    }
+    Color top = dark ? new Color(82, 84, 87) : inset ? WASH : HIGHLIGHT;
+    Color bottom = dark ? INK : inset ? SURFACE : PAPER;
+    if (accent) { top = inset ? ACCENT : ACCENT_LIGHT; bottom = inset ? ACCENT_LIGHT : ACCENT; }
+    g.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
     g.fill(face);
     g.setStroke(new BasicStroke(1f));
-    g.setColor(edge);
+    g.setColor(accent ? ACCENT_EDGE : dark ? new Color(37,38,40) : inset ? new Color(177,178,178) : new Color(250,249,247));
     g.draw(face);
+    if (inset) {
+      Shape old = g.getClip();
+      g.clip(face);
+      g.setColor(new Color(40,40,42,14));
+      g.setStroke(new BasicStroke(3f));
+      g.draw(new RoundRectangle2D.Double(x, y - 1, w, h, radius, radius));
+      g.setClip(old);
+    }
   }
   public static void focus(Graphics2D g, int w, int h, int radius) {
     g.setColor(INK);
@@ -92,12 +102,11 @@ public final class Theme {
     for (String prefix : new String[]{"TextField", "PasswordField", "TextArea", "EditorPane", "TextPane", "Table"})
       UIManager.put(prefix + ".background", new ColorUIResource(SURFACE));
     for (String prefix : new String[]{"List", "Table", "Tree", "ComboBox", "TextField", "PasswordField", "TextArea", "TextPane"}) {
-      UIManager.put(prefix + ".selectionBackground", new ColorUIResource(ACCENT_LIGHT));
+      UIManager.put(prefix + ".selectionBackground", new ColorUIResource(WASH));
       UIManager.put(prefix + ".selectionForeground", new ColorUIResource(INK));
     }
     UIManager.put("control", new ColorUIResource(PAPER));
-    UIManager.put("controlHighlight", new ColorUIResource(PAPER));
-    UIManager.put("controlLtHighlight", new ColorUIResource(PAPER));
+    UIManager.put("controlHighlight", new ColorUIResource(HIGHLIGHT));
     UIManager.put("controlShadow", new ColorUIResource(LINE));
     UIManager.put("controlDkShadow", new ColorUIResource(MUTED));
     UIManager.put("Table.gridColor", LINE);
@@ -105,7 +114,7 @@ public final class Theme {
     UIManager.put("TableHeader.foreground", INK);
     UIManager.put("TabbedPane.selected", SURFACE);
     UIManager.put("TabbedPane.contentAreaColor", PAPER);
-    UIManager.put("TabbedPane.selectHighlight", ACCENT_LIGHT);
+    UIManager.put("TabbedPane.selectHighlight", HIGHLIGHT);
     UIManager.put("TabbedPane.borderHightlightColor", LINE);
     UIManager.put("TabbedPaneUI", QuietTabsUI.class.getName());
     UIManager.put("MenuBarUI", "javax.swing.plaf.basic.BasicMenuBarUI");
@@ -141,14 +150,15 @@ public final class Theme {
   }
   private static void paintButton(Graphics raw, AbstractButton b) {
     Graphics2D g = graphics(raw);
-    boolean primary = Boolean.TRUE.equals(b.getClientProperty("mmm.primary"));
+    boolean dark = Boolean.TRUE.equals(b.getClientProperty("mmm.primary"));
     boolean down = b.getModel().isPressed() || b.isSelected();
-    boolean hover = b.getModel().isRollover() && b.isEnabled();
     if (!b.isEnabled()) g.setComposite(AlphaComposite.SrcOver.derive(.48f));
-    Color fill = primary ? (down || hover ? ACCENT_LIGHT : ACCENT)
-        : b.isSelected() ? ACCENT_LIGHT : down || hover ? WASH : SURFACE;
-    Color edge = primary || b.isSelected() ? ACCENT_EDGE : LINE;
-    flatSurface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, fill, edge);
+    if (dark) accentSurface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, down);
+    else surface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, down, false);
+    if (b.getModel().isRollover() && !down && b.isEnabled()) {
+      g.setColor(new Color(dark?255:0,dark?255:0,dark?255:0,dark?28:7));
+      g.fillRoundRect(3,2,b.getWidth()-7,b.getHeight()-7,18,18);
+    }
     if (b.hasFocus() && b.isFocusPainted()) focus(g,b.getWidth(),b.getHeight(),19);
     g.dispose();
   }
@@ -162,7 +172,6 @@ public final class Theme {
     public static ComponentUI createUI(JComponent c) { return new SoftToggleUI(); }
     @Override public void installUI(JComponent c) { super.installUI(c); configureButton((AbstractButton)c); }
     @Override public void paint(Graphics g,JComponent c) { paintButton(g,(AbstractButton)c); super.paint(g,c); }
-    @Override protected void paintButtonPressed(Graphics g, AbstractButton b) { }
     @Override protected void paintFocus(Graphics g, AbstractButton b, Rectangle v, Rectangle t, Rectangle i) { }
   }
   public static class QuietTabsUI extends BasicTabbedPaneUI {
@@ -172,7 +181,7 @@ public final class Theme {
       contentBorderInsets=new Insets(12,0,0,0);tabAreaInsets=new Insets(0,0,0,0);
     }
     @Override protected void paintTabBackground(Graphics raw,int placement,int index,int x,int y,int w,int h,boolean selected) {
-      if(selected){Graphics2D g=graphics(raw);accentSurface(g,x+2,y+2,w-5,h-5,14,true);g.dispose();}
+      if(selected){Graphics2D g=graphics(raw);surface(g,x+2,y+2,w-5,h-5,14,false,false);g.dispose();}
     }
     @Override protected void paintTabBorder(Graphics g,int p,int i,int x,int y,int w,int h,boolean s) { }
     @Override protected void paintContentBorder(Graphics g,int p,int i) { }
@@ -235,10 +244,8 @@ public final class Theme {
     SelectionIcon(boolean radio){this.radio=radio;}
     public int getIconWidth(){return 22;} public int getIconHeight(){return 22;}
     public void paintIcon(Component c,Graphics raw,int x,int y){
-      Graphics2D g=graphics(raw);boolean selected=((AbstractButton)c).isSelected();
-      if(selected)accentSurface(g,x+2,y+2,16,16,radio?16:6,true);
-      else surface(g,x+2,y+2,16,16,radio?16:6,false,false);
-      if(selected){
+      Graphics2D g=graphics(raw);surface(g,x+2,y+2,16,16,radio?16:6,true,false);
+      if(((AbstractButton)c).isSelected()){
         g.setColor(c.isEnabled()?INK:MUTED);g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         if(radio)g.fillOval(x+7,y+7,6,6);else{g.drawLine(x+6,y+10,x+9,y+13);g.drawLine(x+9,y+13,x+15,y+7);}
       }
@@ -262,6 +269,7 @@ public final class Theme {
       if(slider.getOrientation()==SwingConstants.HORIZONTAL){
         int y=trackRect.y+trackRect.height/2-2;
         g.setColor(LINE);g.fillRoundRect(trackRect.x,y,trackRect.width,5,5,5);
+        g.setColor(HIGHLIGHT);g.drawLine(trackRect.x,y+5,trackRect.x+trackRect.width,y+5);
         g.setColor(ACCENT_DEEP);int value=xPositionForValue(slider.getValue());
         int start=slider.getInverted()?value:trackRect.x;
         int end=slider.getInverted()?trackRect.x+trackRect.width:value;
