@@ -654,7 +654,7 @@ public final class GuiFlowTest {
             RecordInspector detailView = find(app.getContentPane(), RecordInspector.class);
             detailView.selectNote(0);
             capture("S07-friend");
-            click("돌아가기");
+            click("‹ 뒤로가기");
             check(
                 find(app.getContentPane(), SharedWeekPanel.class) == board,
                 "friend detail returns to same shared board");
@@ -757,7 +757,7 @@ public final class GuiFlowTest {
                 "empty diary search clears stale selection and audition");
             journal.search.setText("");
             journal.openRecord();
-            click("돌아가기");
+            click("‹ 뒤로가기");
             check(
                 find(app.getContentPane(), JournalPanel.class) == journal,
                 "diary detail returns with filters intact");
@@ -777,8 +777,11 @@ public final class GuiFlowTest {
             call("help", new Class<?>[] {});
             check(get("screen").equals("S13"), "S13 help accessible");
             capture("S13-help");
+            find(app.getContentPane(), HelpPanel.class).showTopic(5);
             JTabbedPane helpTabs = find(app.getContentPane(), JTabbedPane.class);
             helpTabs.setSelectedIndex(helpTabs.getTabCount() - 1);
+            app.validate();
+            helpTabs.scrollRectToVisible(new Rectangle(helpTabs.getSize()));
             capture("S13-components");
             call("login", new Class<?>[] {String.class}, "demo");
             check(get("screen").equals("S02"), "S02 login accessible");

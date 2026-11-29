@@ -247,8 +247,14 @@ public final class EditorPanel extends JPanel {
     JPanel top = Theme.column();
     JPanel tools = new JPanel(new WrapLayout(8, 5));
     for (Component control : new Component[]{new JLabel("악기"), instrument, new JLabel("BPM"), bpm,
-        newTake, performanceToggle, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
-    top.add(tools);
+        newTake, undo, redo, Theme.button("편집 전 듣기", this::compare)}) tools.add(control);
+    // The view switch (음 편집 ↔ 연주 화면) sits apart at the far right of the row.
+    JPanel toolRow = new JPanel(new BorderLayout());
+    toolRow.add(tools);
+    JPanel viewSwitch = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 5));
+    viewSwitch.add(performanceToggle);
+    toolRow.add(viewSwitch, BorderLayout.EAST);
+    top.add(toolRow);
     JPanel options =
         Theme.row(
             mode,
@@ -272,7 +278,13 @@ public final class EditorPanel extends JPanel {
     top.add(Theme.row(disclose, chordFinder,
         Theme.muted("4/4 · 한 마디 · 1/4박 맞춤")));
     top.add(options);
-    center.add(top, BorderLayout.NORTH);
+    JPanel header = new JPanel(new BorderLayout(14, 0));
+    VolumeKnob knob = new VolumeKnob(inputVelocity.getModel(), 90);
+    JPanel knobHolder = new JPanel(new BorderLayout());
+    knobHolder.add(knob, BorderLayout.NORTH);
+    header.add(knobHolder, BorderLayout.WEST);
+    header.add(top);
+    center.add(header, BorderLayout.NORTH);
     canvas =
         new NoteCanvas(
             () -> notes,
@@ -302,6 +314,20 @@ public final class EditorPanel extends JPanel {
       dirty = true;
     };
     canvas.setMinimumSize(new Dimension(450, 160));
+    canvas.markChanged = () -> {
+      int count = canvas.marked.size() + canvas.markedRests.size();
+      if (count > 0) status.setText(count + "개 선택됨 · Delete 또는 Backspace로 한 번에 지우기");
+    };
+    int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    canvas.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_A, menuMask), "mark-all");
+    canvas.getActionMap().put("mark-all", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) {
+        canvas.marked.clear(); canvas.marked.addAll(notes);
+        canvas.markedRests.clear(); canvas.markedRests.addAll(rests);
+        canvas.selected = -1; canvas.selectedRest = -1; select(-1);
+        canvas.markChanged.run(); canvas.repaint();
+      }
+    });
     canvas.getInputMap().put(KeyStroke.getKeyStroke("DELETE"), "delete-note");
     canvas.getInputMap().put(KeyStroke.getKeyStroke("BACK_SPACE"), "delete-note");
     canvas
@@ -657,12 +683,54 @@ public final class EditorPanel extends JPanel {
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
     if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":program==24?"guitar":"drums");
     if(program==Model.DRUMS)status.setText("드럼을 클릭하거나 A S D F G H J K L · 단계 입력은 한 번에 1/4박");
-    else if(special)status.setText("코드 이름은 코드 연주 · 줄을 클릭하면 한 음 · A–K로 연주");
+    else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 코드/노트":program==24?"기타 · 6줄 · 코드/노트":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
+  }
+  /** The computer keyboard plays the current instrument wherever focus is, except while typing text. */
+  private boolean swallowTyped;
+  private final KeyEventDispatcher keyRouter = this::routeKey;
+  private final WindowAdapter releaseOnBlur = new WindowAdapter() {
+    @Override public void windowLostFocus(WindowEvent e) {releaseKeys();}
+  };
+  private KeyPlayable activeSurface() {
+    int program=instrumentProgram();
+    return program==33?bass:program==24?guitar:program==Model.DRUMS?drums:piano;
+  }
+  private void releaseKeys() {
+    for(KeyPlayable surface:new KeyPlayable[]{piano,bass,guitar,drums})if(surface!=null)surface.releaseAll();
+  }
+  private boolean routeKey(KeyEvent e) {
+    if(e.getID()==KeyEvent.KEY_TYPED){boolean swallow=swallowTyped;swallowTyped=false;return swallow;}
+    if(!isShowing()||piano==null)return false;
+    Component owner=e.getComponent();
+    if(owner==null||SwingUtilities.getWindowAncestor(owner)!=SwingUtilities.getWindowAncestor(this))return false;
+    KeyPlayable surface=activeSurface();
+    if(owner==surface)return false; // the focused surface handles its own keys
+    int code=e.getKeyCode();
+    if(e.getID()==KeyEvent.KEY_RELEASED)return surface.keyUp(code);
+    if(e.getID()!=KeyEvent.KEY_PRESSED)return false;
+    if(owner instanceof JTextComponent||e.isControlDown()||e.isAltDown()||e.isMetaDown())return false;
+    if(!surface.keyDown(code))return false;
+    swallowTyped=true;
+    return true;
+  }
+  @Override public void addNotify() {
+    super.addNotify();
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyRouter);
+    Window window=SwingUtilities.getWindowAncestor(this);
+    if(window!=null){window.removeWindowFocusListener(releaseOnBlur);window.addWindowFocusListener(releaseOnBlur);}
+  }
+  @Override public void removeNotify() {
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    Window window=SwingUtilities.getWindowAncestor(this);
+    if(window!=null)window.removeWindowFocusListener(releaseOnBlur);
+    releaseKeys();
+    super.removeNotify();
   }
   private void focusInstrument() {
     int program=instrumentProgram();
@@ -887,6 +955,23 @@ public final class EditorPanel extends JPanel {
   }
 
   private void delete() {
+    if (!canvas.marked.isEmpty() || !canvas.markedRests.isEmpty()) {
+      int count = canvas.marked.size() + canvas.markedRests.size();
+      rememberBefore();
+      notes.removeIf(canvas.marked::contains);
+      rests.removeIf(canvas.markedRests::contains);
+      canvas.marked.clear();
+      canvas.markedRests.clear();
+      canvas.selected = -1;
+      canvas.selectedRest = -1;
+      resetCursor();
+      dirty = true;
+      select(-1);
+      commitEdit();
+      canvas.repaint();
+      status.setText(count + "개를 지웠어요. 실행 취소(Ctrl+Z)로 되돌릴 수 있어요.");
+      return;
+    }
     if (canvas.selectedRest >= 0 && canvas.selectedRest < rests.size()) {
       rememberBefore();
       rests.remove(canvas.selectedRest);

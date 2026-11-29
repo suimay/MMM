@@ -15,11 +15,14 @@ public final class Theme {
   private static final Font BOLD = loadFont("/fonts/Pretendard-Bold.otf", Font.BOLD);
   public static final Color PAPER = new Color(234, 233, 231),
       SURFACE = new Color(240, 239, 237), INK = new Color(47, 48, 50),
-      ACCENT = new Color(67, 69, 73), LINE = new Color(204, 203, 201),
+      ACCENT = new Color(196, 166, 130), LINE = new Color(204, 203, 201),
       MUTED = new Color(103, 104, 106), WASH = new Color(218, 218, 216),
       GRID = new Color(224, 223, 221), HIGHLIGHT = new Color(252, 251, 249);
-  /** Compatibility for existing semantic highlights; the theme is now neutral graphite. */
-  public static final Color ORANGE = ACCENT;
+  /** Light beige-brown point colour: ACCENT fills, ACCENT_LIGHT washes, ACCENT_DEEP lines and text. */
+  public static final Color ACCENT_LIGHT = new Color(226, 208, 184), ACCENT_DEEP = new Color(140, 106, 70),
+      ACCENT_INK = new Color(74, 56, 38);
+  /** Existing semantic highlights (selection, playhead, focus) use the deeper beige so they stay visible. */
+  public static final Color ORANGE = ACCENT_DEEP;
 
   private static Font loadFont(String resource, int style) {
     try (var input = Theme.class.getResourceAsStream(resource)) {
@@ -40,6 +43,14 @@ public final class Theme {
   /** Short local shadows, with space reserved by callers; opaque fill, never glass. */
   public static void surface(Graphics2D g, int x, int y, int w, int h, int radius,
                              boolean inset, boolean dark) {
+    surface(g, x, y, w, h, radius, inset, dark, false);
+  }
+  /** Same matte surface filled with the beige-brown point colour. */
+  public static void accentSurface(Graphics2D g, int x, int y, int w, int h, int radius, boolean inset) {
+    surface(g, x, y, w, h, radius, inset, false, true);
+  }
+  private static void surface(Graphics2D g, int x, int y, int w, int h, int radius,
+                              boolean inset, boolean dark, boolean accent) {
     if (w <= 1 || h <= 1) return;
     Shape face = new RoundRectangle2D.Double(x, y, w, h, radius, radius);
     if (!inset) {
@@ -50,10 +61,11 @@ public final class Theme {
     }
     Color top = dark ? new Color(82, 84, 87) : inset ? WASH : HIGHLIGHT;
     Color bottom = dark ? INK : inset ? SURFACE : PAPER;
+    if (accent) { top = inset ? ACCENT : ACCENT_LIGHT; bottom = inset ? ACCENT_LIGHT : ACCENT; }
     g.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
     g.fill(face);
     g.setStroke(new BasicStroke(1f));
-    g.setColor(dark ? new Color(37,38,40) : inset ? new Color(177,178,178) : new Color(250,249,247));
+    g.setColor(accent ? new Color(168, 136, 100) : dark ? new Color(37,38,40) : inset ? new Color(177,178,178) : new Color(250,249,247));
     g.draw(face);
     if (inset) {
       Shape old = g.getClip();
@@ -141,9 +153,10 @@ public final class Theme {
     boolean dark = Boolean.TRUE.equals(b.getClientProperty("mmm.primary"));
     boolean down = b.getModel().isPressed() || b.isSelected();
     if (!b.isEnabled()) g.setComposite(AlphaComposite.SrcOver.derive(.48f));
-    surface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, down, dark);
+    if (dark) accentSurface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, down);
+    else surface(g, 3, 2, b.getWidth()-7, b.getHeight()-7, 18, down, false);
     if (b.getModel().isRollover() && !down && b.isEnabled()) {
-      g.setColor(new Color(dark?255:0,dark?255:0,dark?255:0,7));
+      g.setColor(new Color(dark?255:0,dark?255:0,dark?255:0,dark?28:7));
       g.fillRoundRect(3,2,b.getWidth()-7,b.getHeight()-7,18,18);
     }
     if (b.hasFocus() && b.isFocusPainted()) focus(g,b.getWidth(),b.getHeight(),19);
@@ -257,7 +270,7 @@ public final class Theme {
         int y=trackRect.y+trackRect.height/2-2;
         g.setColor(LINE);g.fillRoundRect(trackRect.x,y,trackRect.width,5,5,5);
         g.setColor(HIGHLIGHT);g.drawLine(trackRect.x,y+5,trackRect.x+trackRect.width,y+5);
-        g.setColor(MUTED);int value=xPositionForValue(slider.getValue());
+        g.setColor(ACCENT_DEEP);int value=xPositionForValue(slider.getValue());
         int start=slider.getInverted()?value:trackRect.x;
         int end=slider.getInverted()?trackRect.x+trackRect.width:value;
         g.fillRoundRect(start,y,Math.max(0,end-start),3,3,3);
@@ -281,7 +294,7 @@ public final class Theme {
   public static JButton dark(String text,Runnable action){return makeButton(text,action,true);}
   private static JButton makeButton(String text,Runnable action,boolean primary){
     JButton b=new JButton(text);b.putClientProperty("mmm.primary",primary);
-    b.setForeground(primary?HIGHLIGHT:INK);b.setFont(font(14,primary));b.addActionListener(e->action.run());return b;
+    b.setForeground(primary?ACCENT_INK:INK);b.setFont(font(14,primary));b.addActionListener(e->action.run());return b;
   }
   public static JPanel card(LayoutManager layout){
     return new JPanel(layout){

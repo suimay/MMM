@@ -89,9 +89,9 @@ public final class ComponentGuide extends JPanel {
     new Page(
         "S13",
         "도움말·수업 요소",
-        "JTree, JEditorPane, JSplitPane, JScrollPane",
-        "TreeSelectionListener, HyperlinkListener",
-        "주제 선택으로 화면의 기능·컴포넌트·이벤트 설명 탐색"),
+        "JToggleButton, JScrollPane, JPanel, JSlider, JTree, JEditorPane",
+        "ActionListener, MouseListener, ChangeListener, TreeSelectionListener, HyperlinkListener",
+        "시각 가이드·악기와 소리 모양 연습·합주 예시·단축키·수업 요소 탐색"),
     new Page(
         "S14",
         "소리 일기장",

@@ -7,7 +7,7 @@ import java.util.function.*;
 import javax.swing.*;
 
 /** An octave-paged MIDI keyboard; mouse and typing share note ownership. */
-public final class Piano extends JPanel {
+public final class Piano extends JPanel implements KeyPlayable {
   private static final int[] SHARPS = {1,3,6,8,10};
   private static final String WHITE_SHORTCUTS = "ASDFGHJK", BLACK_SHORTCUTS = "WETYU";
   private final Map<Integer, Integer> held = new HashMap<>();
@@ -32,22 +32,11 @@ public final class Piano extends JPanel {
         new KeyAdapter() {
           public void keyPressed(KeyEvent e) {
             if (e.isControlDown() || e.isMetaDown() || e.isAltDown()) return;
-            int i = WHITE_SHORTCUTS.indexOf(e.getKeyCode()), sharp = BLACK_SHORTCUTS.indexOf(e.getKeyCode());
-            int p = i >= 0 ? pitch(i) : sharp >= 0 ? sharpPitch(sharp) : -1;
-            if (p >= 0 && allowed(p) && !held.containsKey(e.getKeyCode())) {
-              boolean already = down(p);
-              held.put(e.getKeyCode(), p);
-              if (!already) press.accept(p);
-              repaint();
-            }
+            keyDown(e.getKeyCode());
           }
 
           public void keyReleased(KeyEvent e) {
-            Integer p = held.remove(e.getKeyCode());
-            if (p != null) {
-              if (!down(p)) release.accept(p);
-              repaint();
-            }
+            keyUp(e.getKeyCode());
           }
         });
     addMouseListener(
@@ -82,6 +71,29 @@ public final class Piano extends JPanel {
     bind("LEFT","lower-octave",()->shiftOctave(-1));
     bind("RIGHT","higher-octave",()->shiftOctave(1));
     bind("HOME","default-range",this::resetRange);
+  }
+
+  @Override public boolean playsKey(int code) {
+    return code >= 'A' && code <= 'Z' && (WHITE_SHORTCUTS.indexOf(code) >= 0 || BLACK_SHORTCUTS.indexOf(code) >= 0);
+  }
+  @Override public boolean keyDown(int code) {
+    if (!playsKey(code)) return false;
+    int i = WHITE_SHORTCUTS.indexOf(code), sharp = BLACK_SHORTCUTS.indexOf(code);
+    int p = i >= 0 ? pitch(i) : sharpPitch(sharp);
+    if (allowed(p) && !held.containsKey(code)) {
+      boolean already = down(p);
+      held.put(code, p);
+      if (!already) press.accept(p);
+      repaint();
+    }
+    return true;
+  }
+  @Override public boolean keyUp(int code) {
+    Integer p = held.remove(code);
+    if (p == null) return false;
+    if (!down(p)) release.accept(p);
+    repaint();
+    return true;
   }
 
   private void bind(String key,String name,Runnable action) {
@@ -180,7 +192,8 @@ public final class Piano extends JPanel {
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     for(int i=0;i<whites.length;i++) {
       int p=whites[i];Rectangle key=whiteBounds(i);
-      Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,down(p),false);
+      if(down(p))Theme.accentSurface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,true);
+      else Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,false,false);
       if(!allowed(p)){g.setColor(new Color(130,130,130,45));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       String shortcut=shortcut(p);
@@ -194,7 +207,7 @@ public final class Piano extends JPanel {
       Theme.surface(g,key.x,key.y,Math.max(1,key.width-1),Math.max(1,key.height-3),5,down(p),true);
       if(!allowed(p)){g.setColor(new Color(220,220,218,100));g.fillRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
       if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x,key.y,key.width-1,key.height-3,5,5);}
-      if(down(p)){g.setColor(Theme.HIGHLIGHT);g.fillRoundRect(key.x+3,key.y+key.height-9,Math.max(2,key.width-6),3,3,3);}
+      if(down(p)){g.setColor(Theme.ACCENT);g.fillRoundRect(key.x+3,key.y+key.height-9,Math.max(2,key.width-6),3,3,3);}
       String shortcut=shortcut(p);
       if(!shortcut.isEmpty()) {
         g.setColor(down(p)?Color.WHITE:new Color(225,222,215));

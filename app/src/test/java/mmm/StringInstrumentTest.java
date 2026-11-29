@@ -11,13 +11,9 @@ import javax.swing.*;
 
 /** Regression checks for silent chord strings and pitch-based visual aliasing. */
 public final class StringInstrumentTest {
-  private static final String KEYS="ASDFGHJK";
+  private static final String NUMBERS="1234567890";
   private static int checks;
   private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);checks++;}
-  private static Point cell(int column,int row,boolean chords,boolean bass) {
-    int count=chords?8:13,strings=bass?4:6;
-    return new Point(42+(2*column+1)*(1200-66)/(2*count),116+row*(420-18-92-48)/(strings-1));
-  }
   private static void mouse(StringInstrument surface,int type,Point point) {
     surface.dispatchEvent(new MouseEvent(surface,type,System.currentTimeMillis(),
         type==MouseEvent.MOUSE_DRAGGED?InputEvent.BUTTON1_DOWN_MASK:0,
@@ -33,72 +29,104 @@ public final class StringInstrumentTest {
     Graphics2D graphics=image.createGraphics();surface.paint(graphics);graphics.dispose();return image;
   }
   private static void layout(Container container){container.doLayout();for(Component child:container.getComponents())if(child instanceof Container nested)layout(nested);}
-  private static Set<String> marked(StringInstrument surface,boolean chords,boolean bass) {
+  private static final int[] OPEN={64,59,55,50,45,40};
+  /** Fretted positions drawn as finger dots, as "fret:row". */
+  private static Set<String> marked(StringInstrument surface,boolean bass) {
     BufferedImage image=picture(surface);Set<String> result=new HashSet<>();
-    for(int column=0;column<(chords?8:13);column++)for(int row=0;row<(bass?4:6);row++) {
-      Point point=cell(column,row,chords,bass);
-      if(image.getRGB(point.x,point.y)==Theme.ORANGE.getRGB())result.add(column+":"+row);
+    for(int fret=0;fret<=15;fret++)for(int row=0;row<(bass?4:6);row++) {
+      Point point=surface.fretCenter(fret,row);
+      if(image.getRGB(point.x,point.y)==Theme.ORANGE.getRGB())result.add(fret+":"+row);
     }
     return result;
   }
-  private static Set<String> chordMarkers(int... columns) {
-    Set<String> result=new HashSet<>();for(int column:columns)for(int row=0;row<6;row++)result.add(column+":"+row);return result;
-  }
-  private static JToggleButton mode(StringInstrument surface,String name) {
-    return findMode(surface,name);
-  }
-  private static JToggleButton findMode(Container container,String name) {
-    for(Component component:container.getComponents()) {
-      if(component instanceof JToggleButton button && name.equals(button.getText()))return button;
-      if(component instanceof Container child){JToggleButton found=findMode(child,name);if(found!=null)return found;}
-    }
-    return null;
-  }
+
   private static void run() throws Exception {
-    Theme.install();List<int[]> pressed=new ArrayList<>(),released=new ArrayList<>();
+    Theme.install();StringInstrument.chordGraceMs=0;List<int[]> pressed=new ArrayList<>(),released=new ArrayList<>();
     StringInstrument guitar=new StringInstrument(false,pressed::add,released::add);
     guitar.setSize(1200,420);guitar.doLayout();
-    int[][] chordClasses={{4,7,11},{9,0,4},{2,5,9},{7,11,2},{0,4,7},{5,9,0},{10,2,5},{11,2,5}};
-    for(int column=0;column<8;column++) {
-      Set<Integer> tones=new HashSet<>();for(int pitch:chordClasses[column])tones.add(pitch);
-      int[] chord=guitar.notesForKey(KEYS.charAt(column));
-      check(chord.length==6,"Every guitar chord has six playable strings: "+KEYS.charAt(column));
-      check(Arrays.stream(chord).allMatch(p->tones.contains(p%12)),"Added low strings remain chord tones: "+KEYS.charAt(column));
-      for(int row=0;row<6;row++) {
-        pressed.clear();Point point=cell(column,row,true,false);
-        mouse(guitar,MouseEvent.MOUSE_PRESSED,point);mouse(guitar,MouseEvent.MOUSE_RELEASED,point);
-        check(pressed.size()==1 && Arrays.equals(pressed.get(0),new int[]{chord[5-row]}),"Guitar string sounds: "+KEYS.charAt(column)+" / "+(row+1));
-      }
+    // 1–0 = C D E F G A B Bb F# C#; '-' minor, '=' seventh, both minor seventh.
+    int[] roots={0,2,4,5,7,9,11,10,6,1};
+    for(int column=0;column<10;column++) {
+      int code=NUMBERS.charAt(column),r=roots[column];
+      int[] major=guitar.notesForKey(code);
+      Set<Integer> majorTones=Set.of(r,(r+4)%12,(r+7)%12);
+      check(major.length>=4,"Every major chord rings at least four strings: "+(char)code);
+      check(Arrays.stream(major).allMatch(p->majorTones.contains(p%12)),"Major voicing uses only chord tones: "+(char)code);
+      check(major[0]%12==r,"Lowest string is the root: "+(char)code);
+      guitar.keyDown(KeyEvent.VK_MINUS);int[] minor=guitar.notesForKey(code);guitar.keyUp(KeyEvent.VK_MINUS);
+      Set<Integer> minorTones=Set.of(r,(r+3)%12,(r+7)%12);
+      check(minor.length>=4 && Arrays.stream(minor).allMatch(p->minorTones.contains(p%12)) && minor[0]%12==r,"'-' turns "+(char)code+" into its minor chord");
+      guitar.keyDown(KeyEvent.VK_EQUALS);int[] seventh=guitar.notesForKey(code);
+      guitar.keyDown(KeyEvent.VK_MINUS);int[] minorSeventh=guitar.notesForKey(code);
+      guitar.keyUp(KeyEvent.VK_MINUS);guitar.keyUp(KeyEvent.VK_EQUALS);
+      Set<Integer> sevenTones=Set.of(r,(r+4)%12,(r+7)%12,(r+10)%12),minorSevenTones=Set.of(r,(r+3)%12,(r+7)%12,(r+10)%12);
+      check(seventh.length>=4 && Arrays.stream(seventh).allMatch(p->sevenTones.contains(p%12)) && Arrays.stream(seventh).anyMatch(p->p%12==(r+10)%12) && seventh[0]%12==r,"'=' gives the dominant 7th: "+(char)code);
+      check(minorSeventh.length>=4 && Arrays.stream(minorSeventh).allMatch(p->minorSevenTones.contains(p%12)) && Arrays.stream(minorSeventh).anyMatch(p->p%12==(r+10)%12) && Arrays.stream(minorSeventh).anyMatch(p->p%12==(r+3)%12) && minorSeventh[0]%12==r,"'-' and '=' give the minor 7th: "+(char)code);
+      // Holding the number key draws one finger dot per sounding string, at the fret that plays it.
+      key(guitar,code,true);Set<String> dots=marked(guitar,false);key(guitar,code,false);
+      check(dots.size()==major.length,"One finger dot per sounding string: "+(char)code+" "+dots);
+      for(String dot:dots){String[] f=dot.split(":");int pitch=OPEN[Integer.parseInt(f[1])]+Integer.parseInt(f[0]);
+        check(Arrays.stream(major).anyMatch(p->p==pitch),"Dot "+dot+" sits on a note of the chord "+(char)code);}
+      // Clicking the chord button plays the whole chord.
+      pressed.clear();Point chip=guitar.chipCenter(column);
+      mouse(guitar,MouseEvent.MOUSE_PRESSED,chip);mouse(guitar,MouseEvent.MOUSE_RELEASED,chip);
+      check(pressed.size()==1 && Arrays.equals(pressed.get(0),major),"Chord button "+(char)code+" plays the whole chord");
     }
-    Point am=cell(1,2,true,false),dm=cell(2,2,true,false);
-    pressed.clear();released.clear();mouse(guitar,MouseEvent.MOUSE_PRESSED,am);
-    check(marked(guitar,true,false).equals(Set.of("1:2")),"Clicking Am A3 marks only that string and strip, not Dm or F");
+    check(Arrays.equals(guitar.notesForKey(KeyEvent.VK_NUMPAD6),guitar.notesForKey('6')),"Numpad digits play the same chords");
+    guitar.keyDown(KeyEvent.VK_SUBTRACT);check(Arrays.equals(guitar.notesForKey('6'),new int[]{45,52,57,60,64}),"Numpad minus with 6 gives the open Am shape");guitar.keyUp(KeyEvent.VK_SUBTRACT);
+    guitar.keyDown(KeyEvent.VK_MINUS);guitar.keyDown(KeyEvent.VK_EQUALS);check(Arrays.equals(guitar.notesForKey('6'),new int[]{45,52,55,60,64}),"- and = with 6 give the open Am7 shape x02010");guitar.keyUp(KeyEvent.VK_EQUALS);guitar.keyUp(KeyEvent.VK_MINUS);
+    guitar.keyDown(KeyEvent.VK_ADD);check(Arrays.equals(guitar.notesForKey('5'),new int[]{43,47,50,55,59,65}),"Numpad + with 5 gives G7 320001");guitar.keyUp(KeyEvent.VK_ADD);
+    check(Arrays.equals(guitar.notesForKey('A'),new int[]{48}) && Arrays.equals(guitar.notesForKey('K'),new int[]{60}) && Arrays.equals(guitar.notesForKey('W'),new int[]{49}),"Guitar letters play one note each like the piano");
+    pressed.clear();key(guitar,'6',true);key(guitar,KeyEvent.VK_MINUS,true);key(guitar,'6',false);key(guitar,KeyEvent.VK_MINUS,false);
+    check(pressed.size()==1 && pressed.get(0).length==5 && Arrays.stream(pressed.get(0)).anyMatch(p->p==61),"Pressing '-' after the number keeps the major chord that is already sounding");
+    pressed.clear();key(guitar,KeyEvent.VK_MINUS,true);key(guitar,'6',true);
+    check(marked(guitar,false).equals(Set.of("0:0","1:1","2:2","2:3","0:4")),"'-' then 6 shows the Am fingering x02210");
+    key(guitar,'6',false);key(guitar,KeyEvent.VK_MINUS,false);
+    check(pressed.size()==1 && Arrays.stream(pressed.get(0)).anyMatch(p->p==60) && Arrays.stream(pressed.get(0)).noneMatch(p->p==61),"'-' then 6 plays Am (C natural, no C#)");
+    // Single positions on the neck.
+    Point lowA=guitar.fretCenter(5,5),openA=guitar.fretCenter(0,4);
+    pressed.clear();released.clear();mouse(guitar,MouseEvent.MOUSE_PRESSED,lowA);
+    check(pressed.size()==1 && pressed.get(0)[0]==45 && marked(guitar,false).equals(Set.of("5:5")),"Clicking low E fret 5 plays A2 and marks only that fret");
     Files.createDirectories(Path.of("build","evidence"));ImageIO.write(picture(guitar),"png",Path.of("build","evidence","guitar-input-isolation.png").toFile());
-    mouse(guitar,MouseEvent.MOUSE_DRAGGED,dm);
-    check(pressed.size()==2 && released.size()==1 && Arrays.equals(pressed.get(0),pressed.get(1)),"Dragging to a different strip replucks the same pitch");
-    check(marked(guitar,true,false).equals(Set.of("2:2")),"Same-pitch drag moves the marker to the new cell only");
-    mouse(guitar,MouseEvent.MOUSE_DRAGGED,new Point(dm.x+2,dm.y+1));
-    check(pressed.size()==2,"Dragging inside one cell does not repeat the note");
-    mouse(guitar,MouseEvent.MOUSE_RELEASED,dm);check(marked(guitar,true,false).isEmpty(),"Mouse release clears feedback");
-    key(guitar,'S',true);check(marked(guitar,true,false).equals(chordMarkers(1)),"Keyboard Am highlights only its own six strings");
-    key(guitar,'D',true);check(marked(guitar,true,false).equals(chordMarkers(1,2)),"Simultaneously held chords show only the two pressed strips");
-    key(guitar,'S',false);check(marked(guitar,true,false).equals(chordMarkers(2)),"Releasing one chord clears its feedback despite shared pitches");
-    key(guitar,'D',false);key(guitar,'S',true);mouse(guitar,MouseEvent.MOUSE_PRESSED,dm);
-    Set<String> mixed=chordMarkers(1);mixed.add("2:2");
-    check(marked(guitar,true,false).equals(mixed),"Keyboard and pointer retain their own feedback");
-    released.clear();key(guitar,'S',false);
-    check(marked(guitar,true,false).equals(Set.of("2:2")) && released.stream().flatMapToInt(Arrays::stream).noneMatch(p->p==57),"Shared pitch stays owned by the remaining pointer only");
-    mouse(guitar,MouseEvent.MOUSE_RELEASED,dm);
+    mouse(guitar,MouseEvent.MOUSE_DRAGGED,openA);
+    check(pressed.size()==2 && released.size()==1 && Arrays.equals(pressed.get(0),pressed.get(1)),"Dragging to the same pitch on another string replucks it");
+    check(marked(guitar,false).equals(Set.of("0:4")),"Same-pitch drag moves the dot to the new string only");
+    mouse(guitar,MouseEvent.MOUSE_DRAGGED,new Point(openA.x+2,openA.y+1));
+    check(pressed.size()==2,"Dragging inside one position does not repeat the note");
+    mouse(guitar,MouseEvent.MOUSE_RELEASED,openA);check(marked(guitar,false).isEmpty(),"Mouse release clears feedback");
+    Set<String> aShape=Set.of("0:0","2:1","2:2","2:3","0:4"),dShape=Set.of("2:0","3:1","2:2","0:3");
+    key(guitar,'6',true);check(marked(guitar,false).equals(aShape),"Keyboard A shows the x02220 fingering");
+    key(guitar,'2',true);Set<String> both=new HashSet<>(aShape);both.addAll(dShape);
+    check(marked(guitar,false).equals(both),"Two held chords show both fingerings");
+    key(guitar,'6',false);check(marked(guitar,false).equals(dShape),"Releasing one chord leaves only the other fingering, even where they share a fret");
+    key(guitar,'2',false);key(guitar,'6',true);Point g2=guitar.fretCenter(2,2);mouse(guitar,MouseEvent.MOUSE_PRESSED,g2);
+    check(marked(guitar,false).equals(aShape),"Keyboard chord and pointer on a shared fret show one dot");
+    released.clear();key(guitar,'6',false);
+    check(marked(guitar,false).equals(Set.of("2:2")) && released.stream().flatMapToInt(Arrays::stream).noneMatch(p->p==57),"Shared pitch stays owned by the remaining pointer only");
+    mouse(guitar,MouseEvent.MOUSE_RELEASED,g2);
     check(released.stream().flatMapToInt(Arrays::stream).anyMatch(p->p==57),"Last input releases the shared voice");
-    mouse(guitar,MouseEvent.MOUSE_PRESSED,am);guitar.releaseAll();check(marked(guitar,true,false).isEmpty(),"Focus and global release clear input feedback");
-    mode(guitar,"노트").doClick();Point fret=cell(5,5,false,false);mouse(guitar,MouseEvent.MOUSE_PRESSED,fret);
-    check(marked(guitar,false,false).equals(Set.of("5:5")),"Note mode marks the played fret, not equal pitches on other strings");
-    mouse(guitar,MouseEvent.MOUSE_RELEASED,fret);key(guitar,'F',true);
-    check(marked(guitar,false,false).equals(Set.of("5:5")),"Note keyboard maps feedback to its single playable fret");
-    key(guitar,'F',false);mode(guitar,"코드").doClick();guitar.shiftOctave(1);
-    mouse(guitar,MouseEvent.MOUSE_PRESSED,am);check(marked(guitar,true,false).equals(Set.of("1:2")),"Octave changes retain input-local feedback");guitar.releaseAll();
-    StringInstrument bass=new StringInstrument(true,notes->{},notes->{});bass.setSize(1200,420);bass.doLayout();key(bass,'K',true);
-    check(marked(bass,true,true).equals(Set.of("7:3")),"Bass root feedback does not light matching pitches in other chords");bass.releaseAll();
+    mouse(guitar,MouseEvent.MOUSE_PRESSED,lowA);guitar.releaseAll();check(marked(guitar,false).isEmpty(),"Focus and global release clear input feedback");
+    key(guitar,'F',true);check(marked(guitar,false).equals(Set.of("3:3")),"Letter F (F3) shows on the D string, third fret");key(guitar,'F',false);
+    guitar.shiftOctave(1);pressed.clear();mouse(guitar,MouseEvent.MOUSE_PRESSED,lowA);
+    check(pressed.get(0)[0]==45 && marked(guitar,false).equals(Set.of("5:5")),"A place on the neck keeps its real pitch after an octave shift");guitar.releaseAll();
+    key(guitar,'6',true);check(marked(guitar,false).equals(Set.of("12:0","14:1","14:2","14:3","12:4")),"An octave-up A chord is shown twelve frets higher, where it really sounds");key(guitar,'6',false);
+    guitar.shiftOctave(-1);
+    // "6 then -" inside the grace window still makes Am; a quick tap without modifier still sounds.
+    StringInstrument.chordGraceMs=180;pressed.clear();
+    guitar.keyDown('6');check(pressed.isEmpty(),"A bare number waits briefly for '-' or '='");
+    guitar.keyDown(KeyEvent.VK_MINUS);
+    check(pressed.size()==1 && Arrays.equals(pressed.get(0),new int[]{45,52,57,60,64}),"6 then '-' plays Am");
+    guitar.keyUp('6');guitar.keyUp(KeyEvent.VK_MINUS);pressed.clear();
+    guitar.keyDown('5');guitar.keyUp('5');
+    check(pressed.size()==1 && Arrays.equals(pressed.get(0),new int[]{43,47,50,55,59,67}),"A quick tap on 5 still plays G");
+    guitar.keyDown(KeyEvent.VK_EQUALS);pressed.clear();guitar.keyDown('5');
+    check(pressed.size()==1 && Arrays.stream(pressed.get(0)).anyMatch(p->p==65),"With '=' already held the chord starts at once (G7)");
+    guitar.releaseAll();StringInstrument.chordGraceMs=0;
+    StringInstrument bass=new StringInstrument(true,notes->{},notes->{});bass.setSize(1200,420);bass.doLayout();key(bass,'8',true);
+    check(marked(bass,true).equals(Set.of("6:3","8:2","8:1","7:0")),"Bass Bb chord: root E6, fifth A8, octave D8, tenth G7");bass.releaseAll();
+    check(Arrays.equals(bass.notesForKey('3'),new int[]{28,35,40,44}) && Arrays.equals(bass.notesForKey('A'),new int[]{36}),"Bass: 3 plays E-B-E-G#, letter A plays C2");
+    bass.keyDown(KeyEvent.VK_MINUS);check(Arrays.equals(bass.notesForKey('1'),new int[]{36,43,48,51}),"Bass Cm has its minor tenth (Eb), unlike C");bass.keyUp(KeyEvent.VK_MINUS);
+    check(Arrays.equals(bass.notesForKey('1'),new int[]{36,43,48,52}),"Bass C has its major tenth (E)");
     DrumKit drums=new DrumKit(pressed::add,released::add);drums.setSize(1200,420);pressed.clear();Point kick=drums.padCenter(36);
     drums.dispatchEvent(new MouseEvent(drums,MouseEvent.MOUSE_PRESSED,0,0,kick.x,kick.y,1,false,MouseEvent.BUTTON1));
     check(pressed.size()==1 && pressed.get(0)[0]==36,"Shared pointer handling preserves drum input");drums.releaseAll();

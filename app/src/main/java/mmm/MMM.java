@@ -49,9 +49,19 @@ public final class MMM extends JFrame {
   private final Path dataPath;
   private javax.swing.Timer viewerTimer;
   private final JLabel breadcrumb = Theme.muted("하루 한 마디");
-  private final JButton back = Theme.button("‹ 보관함", () -> guard(this::library));
+  private final JLabel logo = Theme.label("mmm", 25);
+  private final JButton previous = Theme.button("‹ 뒤로가기", this::goBack);
+  private record ViewedRecord(LocalDate day, String author) {}
+  private record Location(
+      String screen, String song, LocalDate week, LocalDate day, String author,
+      boolean whole, ViewedRecord record) {}
+  private final Deque<Location> navigationHistory = new ArrayDeque<>();
+  private Location visibleLocation, pendingBack;
+  private String navigationUser;
+  private int libraryTab;
   private List<EnsembleData.Member> currentMembers = List.of();
-  private Runnable detailBack = this::week;
+  private Runnable detailBack;
+  private Location detailOrigin;
   private final Map<String, List<Phrase>> libraryRecords = new HashMap<>();
 
   public MMM(MusicService service, Path dataPath) {
@@ -69,7 +79,39 @@ public final class MMM extends JFrame {
         new CompoundBorder(new MatteBorder(0, 0, 1, 0, Theme.LINE), new EmptyBorder(8, 20, 8, 20)));
     JPanel identity =
         Theme.row(
-            Theme.label("mmm", 25), new JSeparator(SwingConstants.VERTICAL), back, breadcrumb);
+            logo,
+            new JSeparator(SwingConstants.VERTICAL),
+            previous, breadcrumb);
+    previous.setName("app-back");
+    logo.setToolTipText("홈 · 시작 화면으로 이동 · Alt+Home");
+    logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    logo.setFocusable(true);
+    logo.getAccessibleContext().setAccessibleName("mmm · 홈으로 이동");
+    logo.addMouseListener(new MouseAdapter() {
+      public void mouseClicked(MouseEvent e) {
+        if (SwingUtilities.isLeftMouseButton(e)) goHome();
+      }
+      // Hover tint in the point colour shows the logo is clickable.
+      public void mouseEntered(MouseEvent e) { logo.setForeground(Theme.ACCENT_DEEP); }
+      public void mouseExited(MouseEvent e) { logo.setForeground(Theme.INK); }
+    });
+    logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ENTER"), "navigate-home");
+    logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("SPACE"), "navigate-home");
+    logo.getActionMap().put("navigate-home", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goHome(); }
+    });
+    previous.setToolTipText("이전에 보던 화면으로 돌아가기 · Alt+←");
+    previous.setEnabled(false);
+    getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK), "navigate-back");
+    getRootPane().getActionMap().put("navigate-back", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goBack(); }
+    });
+    getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_HOME, InputEvent.ALT_DOWN_MASK), "navigate-home");
+    getRootPane().getActionMap().put("navigate-home", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goHome(); }
+    });
     nav.add(identity);
     JButton more = Theme.button("메뉴 ···", () -> {});
     more.addActionListener(
@@ -89,6 +131,7 @@ public final class MMM extends JFrame {
     banner.setFont(Theme.font(11, false));
     banner.setBorder(new EmptyBorder(7, 24, 7, 24));
     banner.setForeground(Theme.MUTED);
+    banner.setVisible(false);
     shell.add(banner, BorderLayout.SOUTH);
     Theme.prepare(shell);
     shell.setOpaque(true);
@@ -306,6 +349,7 @@ public final class MMM extends JFrame {
           success.accept(get());
         } catch (Exception e) {
           Throwable cause = e.getCause() != null ? e.getCause() : e;
+          pendingBack = null;
           failure.accept(cause);
         }
         updateBanner();
@@ -314,10 +358,10 @@ public final class MMM extends JFrame {
   }
 
   private void updateBanner() {
-    banner.setText(
-        (service.demo ? "시연 · " + service.today() : "서울 · " + service.today())
-            + "    ·    " + service.storageDescription() + "    ·    "
-            + midi.status());
+    // The date/storage footer is hidden; only a sound-device failure is worth interrupting for.
+    boolean silent = midi.status().startsWith("MIDI 장치를 열 수 없음");
+    banner.setText(silent ? "소리 장치를 열 수 없어요 · 화면 편집과 저장은 그대로 할 수 있어요" : "");
+    banner.setVisible(silent);
   }
 
   public void error(Throwable e) {
@@ -367,6 +411,7 @@ public final class MMM extends JFrame {
   }
 
   void show(String id, JPanel panel) {
+    rememberPage(id, panel);
     getRootPane().setDefaultButton(null);
     stopSound();
     if (viewerTimer != null) {
@@ -393,19 +438,108 @@ public final class MMM extends JFrame {
           case "S14" -> "소리 일기장";
           default -> "하루 한 마디";
         });
-    back.setVisible(!id.equals("S01") && !id.equals("S04"));
-    for (ActionListener listener : back.getActionListeners()) back.removeActionListener(listener);
-    boolean toWeek =
-        current != null && Set.of("S06", "S07", "S09", "S10", "S11", "S14").contains(id);
-    back.setText(toWeek ? "‹ 주간으로" : "‹ 보관함");
-    back.addActionListener(
-        e -> guard(id.equals("S07") ? detailBack : toWeek ? this::week : this::library));
     cards.removeAll();
     cards.add(panel, id);
     ((CardLayout) cards.getLayout()).show(cards, id);
     cards.revalidate();
     cards.repaint();
     updateBanner();
+  }
+
+  public void goHome() {
+    if (busy) return;
+    stopSound();
+    guard(this::start);
+  }
+
+  public void goBack() {
+    if (busy || navigationHistory.isEmpty()) return;
+    stopSound();
+    guard(() -> {
+      pendingBack = navigationHistory.peekLast();
+      if (screen.equals("S07") && detailOrigin != null && detailOrigin.equals(pendingBack)) {
+        Runnable restore = detailBack;
+        detailOrigin = null;
+        restore.run();
+      } else restoreLocation(pendingBack);
+    });
+  }
+
+  private Location location(String id, JPanel panel) {
+    boolean music = Set.of("S05", "S06", "S07", "S08", "S09", "S10", "S11", "S14").contains(id);
+    return new Location(
+        id, music && current != null ? current.id() : null, music ? week : null,
+        music ? selectedDay : null, music ? selectedAuthor : null,
+        panel instanceof EnsemblePanel mix && mix.whole.isSelected(),
+        panel.getClientProperty("mmm.viewedRecord") instanceof ViewedRecord record ? record : null);
+  }
+
+  private void rememberPage(String id, JPanel panel) {
+    if (!Objects.equals(navigationUser, service.user())) {
+      navigationHistory.clear();
+      visibleLocation = null;
+      pendingBack = null;
+      detailOrigin = null;
+      detailBack = null;
+      libraryTab = 0;
+      navigationUser = service.user();
+    }
+    Location next = location(id, panel);
+    if (pendingBack != null) {
+      if (pendingBack.equals(navigationHistory.peekLast())) navigationHistory.removeLast();
+      pendingBack = null;
+    } else if (visibleLocation != null && !visibleLocation.equals(next)) {
+      navigationHistory.addLast(visibleLocation);
+      if (navigationHistory.size() > 50) navigationHistory.removeFirst();
+    }
+    visibleLocation = next;
+    previous.setEnabled(!navigationHistory.isEmpty());
+  }
+
+  private void restoreLocation(Location target) {
+    switch (target.screen()) {
+      case "S01" -> start();
+      case "S02" -> login("");
+      case "S03" -> signup();
+      case "S04" -> library();
+      case "S12" -> settings();
+      case "S13" -> help();
+      default -> {
+        if (target.song() == null) { library(); return; }
+        work(
+            () -> new PreviewData(service.access(target.song()), service.phrases(target.song()),
+                service.participants(target.song()), settings),
+            data -> {
+              current = data.song();
+              currentMembers = data.members();
+              week = target.week();
+              selectedDay = target.day();
+              selectedAuthor = target.author();
+              switch (target.screen()) {
+                case "S06" -> edit(find(data.records(), service.user(), service.today()), service.today());
+                case "S07" -> {
+                  ViewedRecord record = target.record();
+                  inspectRecord(find(data.records(), record.author(), record.day()),
+                      record.day(), record.author(), this::goBack);
+                }
+                case "S09" -> {
+                  EnsemblePanel mix = new EnsemblePanel(this, current, data.records(), currentMembers, week, selectedDay);
+                  mix.whole.setSelected(target.whole());
+                  mix.dates.setEnabled(!target.whole());
+                  for (int i = 0; i < mix.list.getModel().getSize(); i++)
+                    if (mix.list.getModel().getElementAt(i).id().equals(target.author())) mix.list.setSelectedIndex(i);
+                  show("S09", mix);
+                }
+                case "S10" -> showManagement();
+                case "S11" -> showScore();
+                case "S14" -> showJournal(data.records());
+                default -> show(current.shared() ? "S08" : "S05", current.shared()
+                    ? new SharedWeekPanel(this, current, data.records(), currentMembers, week)
+                    : new PersonalWeekPanel(this, current, data.records(), week));
+              }
+            }, failure -> { pendingBack = null; error(failure); });
+      }
+    }
   }
 
   public void stopSound() {
@@ -598,6 +732,8 @@ public final class MMM extends JFrame {
           JTabbedPane tabs = new JTabbedPane();
           tabs.addTab("개인 곡", songList(songs, false));
           tabs.addTab(service.remote() ? "공동 곡 · 원격" : "공동 곡 · 로컬 모의", songList(songs, true));
+          tabs.setSelectedIndex(libraryTab);
+          tabs.addChangeListener(e->libraryTab=tabs.getSelectedIndex());
           p.add(tabs);
           p.add(
               Theme.row(
@@ -823,6 +959,7 @@ public final class MMM extends JFrame {
 
   void inspectRecord(Phrase value, LocalDate date, String author, Runnable backAction) {
     detailBack = backAction;
+    detailOrigin = pendingBack == null ? visibleLocation : null;
     EnsembleData.Member member =
         currentMembers.stream()
             .filter(m -> m.id().equals(author))
@@ -861,7 +998,6 @@ public final class MMM extends JFrame {
             () -> play(List.of(new MidiEngine.Part(phrase, 0, 0, 100)), Model.BAR, phrase.bpm())));
     footer.add(
         Theme.row(
-            Theme.button("돌아가기", backAction),
             Theme.button(
                 "MIDI 내보내기",
                 () ->
@@ -870,6 +1006,7 @@ public final class MMM extends JFrame {
                         Model.BAR,
                         phrase.bpm()))));
     p.add(footer, BorderLayout.SOUTH);
+    p.putClientProperty("mmm.viewedRecord", new ViewedRecord(date, author));
     show("S07", p);
     viewerTimer =
         new javax.swing.Timer(
@@ -888,6 +1025,13 @@ public final class MMM extends JFrame {
   void rememberSelection(LocalDate date, String author) {
     selectedDay = date;
     selectedAuthor = author;
+  }
+
+  void rememberSelection(LocalDate date, String author, JPanel source) {
+    rememberSelection(date, author);
+    // A panel being constructed must not overwrite the previous page's saved selection.
+    if (cards.getComponentCount() > 0 && cards.getComponent(0) == source)
+      visibleLocation = location(screen, source);
   }
 
   LocalDate selectedDate(LocalDate monday) {
@@ -1320,95 +1464,7 @@ public final class MMM extends JFrame {
   }
 
   private void help() {
-    JPanel p = Theme.page("S13", "하루 한 마디, 어렵지 않아요.", "짧게 연주하고, 눈으로 다듬고, 다시 들어 보세요.");
-    JTabbedPane topics = new JTabbedPane();
-    topics.addTab(
-        "1분 시연",
-        helpText(
-            "1. 로그인: demo / demo1234\n"
-                + "2. 곡 보관함 → 나의 작은 일주일 → 오늘 편집\n"
-                + "3. 단계 입력에서 A S D G 네 번\n"
-                + "4. 주황 음을 드래그해 위치·높이를 변경\n"
-                + "5. 음 선택 → 길이·높낮이·세기 조절\n"
-                + "6. MIDI 미리 듣기 → 저장 → D03 확인\n"
-                + "7. 주간의 ‘저장본 감상’ → 감상하기\n\n"
-                + "건반 클릭 후 A S D F G H J K로 연주할 수 있어요.\n"
-                + "검은 건반은 W E T Y U, 양옆 ‹ › 버튼으로 낮은 음과 높은 음을 찾아보세요.\n"
-                + "건반에 포커스가 있으면 ← →로 한 옥타브 이동, Home으로 기본 음역으로 돌아옵니다."));
-    topics.addTab(
-        "입력·편집",
-        helpText(
-            "단계 입력: 누를 때마다 1박. 시간 제한 없이 4박을 채워요.\n"
-                + "실시간 입력: ‘녹음 시작’ 후 4박 카운트인, 이어서 4박 녹음.\n"
-                + "모든 입력은 1/4박 단위로 맞추고 마디 끝에서 자릅니다.\n"
-                + "흰 건반: A S D F G H J K · 검은 건반: W E T Y U.\n"
-                + "양옆 버튼으로 한 옥타브씩 이동합니다. C-1–G9의 128개 음을 클릭할 수 있어요.\n"
-                + "단축키도 현재 음역을 따릅니다. Home은 기본 C3–C6 음역으로 돌아갑니다.\n"
-                + "펜타토닉: 도·레·미·솔·라를 연주하며 나머지 건반은 쉬어요.\n"
-                + "음 선택 후 드래그는 시간·높이, 슬라이더는 길이·높낮이·세기.\n"
-                + "‘쉼 1박’은 명시적인 쉼을 남기고 다음 입력 위치를 이동합니다.\n"
-                + "‘표현 ···’에서 짧게 끊기·선택 구간 크레센도·쉼 변환을 선택하세요.\n"
-                + "쉼은 아래쪽 띠로 표시됩니다. 선택·드래그·길이 편집·삭제가 가능합니다.\n"
-                + "포커스를 잃거나 화면을 옮기면 모든 소리를 멈춥니다.\n"
-                + "메모는 선택 사항이며 공백을 포함해 20자입니다.\n"
-                + "쉼만 있는 마디도 저장할 수 있습니다. 음과 쉼이 없는 빈 마디는 먼저 입력하세요.\n"
-                + "Cmd/Ctrl+Z: 실행 취소, Shift+Cmd/Ctrl+Z: 다시 실행, Cmd/Ctrl+S: 저장.\n"
-                + "건반 포커스에서 Space: 미리 듣기/정지. Escape: 모든 소리 정지.\n"
-                + "재생 막대에서 위치를 이동하거나 일시정지·반복을 선택할 수 있습니다."));
-    topics.addTab(
-        "날짜·저장",
-        helpText(
-            "오늘: 새 기록 또는 기존 기록 편집.\n"
-                + "지난 날짜: 읽기 전용 감상. 미래: 선택 불가.\n"
-                + "저장본 감상은 오늘도 읽기 전용입니다.\n"
-                + "로컬 모드는 기기, 원격 모드는 서버의 서울 날짜를 사용합니다.\n"
-                + "시연 모드는 --demo-date=YYYY-MM-DD로 명시하며 저장소가 분리됩니다.\n"
-                + "자정이 지나면 이전 날짜 초안 저장은 거부하고 내용을 유지합니다.\n"
-                + "저장 실패 시 편집 초안 유지 → 문제 해결 후 저장 재시도.\n"
-                + "버전 충돌 시 다른 저장본을 덮어쓰지 않습니다.\n"
-                + "공동 합주는 같은 날짜·같은 BPM에서 동시에 시작합니다."));
-    topics.addTab(
-        "소리 덩어리",
-        helpText(
-            "덩어리는 음 하나의 의미를 담습니다.\n\n"
-                + "꼬리가 길수록: 논리적인 음 길이가 길어집니다.\n"
-                + "스타카토 점은 이 길이를 유지하며 실제 소리만 절반 길이로 끊습니다.\n"
-                + "몸통이 두꺼울수록: 세게 소리남 (NoteEvent.velocity).\n"
-                + "크레센도는 지정한 구간의 시작 위치에 따라 두께와 재생 세기를 함께 바꿉니다.\n"
-                + "위에 있을수록: 높은 음 (NoteEvent.pitch).\n"
-                + "가로 위치: 소리가 시작되는 박 (NoteEvent.start).\n\n"
-                + "기본은 먹색, 선택하면 주황 윤곽, 재생 중이면 주황으로 빛납니다.\n"
-                + "감상 화면은 회색으로 보여 주고 편집 입력을 받지 않습니다.\n"
-                + "선택한 덩어리 전체를 끌면 시간·높낮이가 바뀌고, 꼬리 끝을 끌면 길이가 바뀝니다.\n"
-                + "키보드 방향키·오른쪽 슬라이더로도 정밀하게 다듬을 수 있습니다."));
-    topics.addTab(
-        "구현 범위",
-        helpText(
-            "Java Swing 2D GUI / Java Sound MIDI / 로컬 파일 저장\n"
-                + "로컬 모드의 공동곡은 같은 기기의 모의 기능입니다.\n"
-                + "S10 로컬 곡 설정·초대·탈퇴, S11 시간 비례 악보·인쇄를 제공합니다.\n"
-                + "원격 모드는 Spring Boot·PostgreSQL 서버에서 인증하고 공동 기록을 공유합니다.\n"
-                + "--server=HTTPS주소 또는 MMM_SERVER_URL로 원격 모드를 선택합니다.\n"
-                + "카운트인·소리 메트로놈·편집 실행 취소/다시 실행을 제공합니다.\n"
-                + "주간 재생은 곡 BPM 하나를 기준으로 일곱 마디를 재생합니다.\n"
-                + "서로 다른 날짜의 개별 BPM은 감상 화면에서 적용됩니다."));
-    topics.addTab("수업 요소 안내", new ComponentGuide());
-    p.add(topics);
-    p.add(
-        Theme.row(Theme.button("시작으로", this::start), Theme.button("곡 보관함", this::library)),
-        BorderLayout.SOUTH);
-    show("S13", p);
-  }
-
-  private JScrollPane helpText(String text) {
-    JTextArea a = new JTextArea(text);
-    a.setEditable(false);
-    a.setFont(a.getFont().deriveFont(18f));
-    a.setMargin(new Insets(25, 25, 25, 25));
-    a.setLineWrap(true);
-    a.setWrapStyleWord(true);
-    a.setBackground(Theme.PAPER);
-    return new JScrollPane(a);
+    show("S13", new HelpPanel(this, this::library));
   }
 
   public static void main(String[] args) throws Exception {

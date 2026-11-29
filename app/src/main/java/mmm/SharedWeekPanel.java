@@ -18,6 +18,7 @@ public final class SharedWeekPanel extends JPanel {
   public final JTable table;
   public final RecordInspector inspector;
   private final JLabel status = Theme.muted("날짜 칸을 눌러 작성자의 소리와 메모를 확인하세요.");
+  private JButton selectedPlay, selectedDetail;
   private LocalDate selectedDate;
   private EnsembleData.Member selectedMember;
   private Phrase selectedPhrase;
@@ -56,14 +57,27 @@ public final class SharedWeekPanel extends JPanel {
         BorderLayout.EAST);
     add(heading, BorderLayout.NORTH);
     JPanel body = new JPanel(new BorderLayout(8, 12));
-    body.add(
-        Theme.row(
+    JPanel weekTools = new JPanel(new BorderLayout(20, 0));
+    JPanel weekNavigation = Theme.row(
+            Theme.muted("주간"),
             Theme.button("← 지난주", () -> app.moveWeek(-1)),
             Theme.button("이번 주", () -> app.moveWeek(0)),
-            Theme.button("다음주 →", () -> app.moveWeek(1)),
-            Theme.button("새로고침", app::week),
-            status),
-        BorderLayout.NORTH);
+            Theme.button("다음주 →", () -> app.moveWeek(1)));
+    weekNavigation.setName("shared-week-navigation");
+    JPanel refresh = Theme.row(Theme.button("새로고침", app::week));
+    JPanel calendarTools = new JPanel(new BorderLayout(16, 0));
+    calendarTools.add(weekNavigation, BorderLayout.WEST);
+    calendarTools.add(refresh, BorderLayout.EAST);
+    weekTools.add(calendarTools, BorderLayout.WEST);
+    JPanel recordActions = Theme.row(
+        Theme.button("소리 일기장", () -> app.showJournal(records)),
+        Theme.primary("내 오늘 기록", () -> {
+          Phrase own = EnsembleData.find(records, app.service.user(), app.service.today());
+          app.edit(own, app.service.today());
+        }));
+    recordActions.setName("shared-record-actions");
+    weekTools.add(recordActions, BorderLayout.EAST);
+    body.add(weekTools, BorderLayout.NORTH);
     table = new JTable(new BoardModel());
     table.setName("participant-week-table");
     table.setRowHeight(104);
@@ -133,38 +147,50 @@ public final class SharedWeekPanel extends JPanel {
     inspectorScroll.setBorder(null);
     inspectorScroll.getVerticalScrollBar().setUnitIncrement(18);
     preview.add(inspectorScroll);
-    preview.add(
-        Theme.row(
-            Theme.secondary("기록 자세히", this::openDetail),
-            Theme.button("이 기록 듣기", this::playSelected)),
-        BorderLayout.SOUTH);
-    JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), preview);
-    split.setResizeWeight(.72);
-    split.setDividerLocation(795);
+    selectedDetail = Theme.button("기록 자세히", this::openDetail);
+    selectedPlay = Theme.secondary("▶ 이 기록 듣기", this::playSelected);
+    JPanel selectionActions = Theme.row(selectedPlay, selectedDetail);
+    selectionActions.setName("shared-selection-actions");
+    selectionActions.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+    preview.add(selectionActions, BorderLayout.SOUTH);
+    JScrollPane weekScroll = new JScrollPane(table);
+    weekScroll.setMinimumSize(new Dimension(600, 160));
+    preview.setMinimumSize(new Dimension(280, 160));
+    JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, weekScroll, preview);
+    split.setResizeWeight(.63);
+    split.setDividerLocation(740);
+    split.addComponentListener(new ComponentAdapter() {
+      private boolean positioned;
+      public void componentResized(ComponentEvent e) {
+        if (!positioned && split.getWidth() > 0) {
+          split.setDividerLocation(Math.max(600, (int)(split.getWidth() * .63)));
+          positioned = true;
+        }
+      }
+    });
     split.setBorder(null);
     split.setContinuousLayout(true);
     JPanel board = new JPanel(new BorderLayout(0, 7));
     dayBar = new DayPlaybackBar(week, app.service.today(), this::playDay);
     JPanel dayHeading = new JPanel(new BorderLayout(8, 4));
-    dayHeading.add(Theme.muted("요일 ▶ · 그 날 전체 합주 / 날짜 칸 · 한 사람의 기록"), BorderLayout.NORTH);
+    dayHeading.add(Theme.muted("요일 ▶ · 하루 합주    /    참여자 ▶ · 한 주 듣기    /    날짜 칸 · 기록 선택"), BorderLayout.NORTH);
     dayHeading.add(dayBar);
     board.add(dayHeading, BorderLayout.NORTH);
     board.add(split);
     body.add(board);
     add(body);
-    JPanel footer = Theme.column();
-    footer.add(new Transport(app, "참여자 주간 재생", this::playMemberWeek));
-    footer.add(
-        Theme.row(
-            Theme.primary(
-                "내 오늘 기록",
-                () -> {
-                  Phrase own = EnsembleData.find(records, app.service.user(), app.service.today());
-                  app.edit(own, app.service.today());
-                }),
-            Theme.secondary("함께 듣기", () -> app.showEnsemble(records, selectedDate)),
-            Theme.button("소리 일기장", () -> app.showJournal(records)),
-            Theme.muted("가로: 한 사람의 일주일 · 세로: 같은 날의 여러 사람")));
+    JPanel footer = new JPanel(new BorderLayout(14, 4));
+    footer.setName("shared-playback");
+    footer.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE),
+        BorderFactory.createEmptyBorder(9, 0, 0, 0)));
+    footer.add(new Transport(app, "이번 주 전체 듣기", this::playWholeWeek));
+    JButton mixer = Theme.button("함께 듣기", () -> app.showEnsemble(records, selectedDate));
+    mixer.setToolTipText("합주 화면에서 참여자별 음량과 음소거 조절");
+    JPanel mixerTools = Theme.row(Theme.muted("파트별 음량"), mixer);
+    footer.add(mixerTools, BorderLayout.EAST);
+    status.setBorder(BorderFactory.createEmptyBorder(2, 8, 0, 8));
+    footer.add(status, BorderLayout.SOUTH);
     add(footer, BorderLayout.SOUTH);
     int own = 0;
     for (int i = 0; i < members.size(); i++)
@@ -179,6 +205,7 @@ public final class SharedWeekPanel extends JPanel {
               long pos = app.midi.position();
               LocalDate active =
                   playingWeek && pos >= 0 ? week.plusDays(pos / Model.BAR) : playingDate;
+              if (playingWeek && pos >= 0) dayBar.select(active);
               inspector.updatePlayback(
                   pos >= 0
                           && selectedMember != null
@@ -194,9 +221,11 @@ public final class SharedWeekPanel extends JPanel {
     if (row < 0 || row >= members.size() || inspector == null) return;
     selectedMember = members.get(row);
     selectedDate = week.plusDays(Math.max(0, col - 1));
-    app.rememberSelection(selectedDate, selectedMember.id());
+    app.rememberSelection(selectedDate, selectedMember.id(), this);
     selectedPhrase = EnsembleData.find(records, selectedMember.id(), selectedDate);
     boolean future = selectedDate.isAfter(app.service.today());
+    if (selectedDetail != null) selectedDetail.setEnabled(!future);
+    if (selectedPlay != null) selectedPlay.setEnabled(!future && selectedPhrase != null);
     status.setText(
         future
             ? "미래 기록은 열 수 없습니다."
@@ -270,6 +299,35 @@ public final class SharedWeekPanel extends JPanel {
             week,
             true);
     app.play(parts, 7 * Model.BAR, song.bpm());
+  }
+
+  public void playWholeWeek() {
+    app.stopSound();
+    int days = (int) Math.min(7, java.time.temporal.ChronoUnit.DAYS.between(week, app.service.today()) + 1);
+    if (days <= 0) {
+      status.setText("미래 주간의 기록은 재생할 수 없습니다.");
+      return;
+    }
+    if (members.size() > 15) {
+      app.error(new IllegalStateException("전체 합주는 최대 15파트까지 들을 수 있어요. 참여자별 듣기를 사용해 주세요."));
+      return;
+    }
+    java.util.Map<String, Integer> levels = new java.util.LinkedHashMap<>();
+    members.forEach(m -> levels.put(m.id(), 100));
+    List<MidiEngine.Part> parts = EnsembleData.parts(
+        records.stream().filter(p -> !p.date().isAfter(app.service.today())).toList(),
+        members, levels, week, true);
+    if (parts.isEmpty()) {
+      status.setText("이 주에는 아직 공동 기록이 없습니다.");
+      return;
+    }
+    playingAuthor = null;
+    playingDate = week;
+    playingWeek = true;
+    playingAll = true;
+    dayBar.select(week);
+    app.play(parts, days * Model.BAR, song.bpm());
+    status.setText(week + "부터 " + week.plusDays(days - 1) + "까지 · 전체 " + members.size() + "파트 이어 듣기 · 빈 날짜는 쉼");
   }
 
   @Override

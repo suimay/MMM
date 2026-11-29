@@ -27,6 +27,12 @@ public final class NoteCanvas extends JPanel {
   private NoteEvent original;
   private RestEvent originalRest;
   private boolean resize;
+  /** Notes and rests caught by a drag box; value identity keeps stale marks from surviving edits. */
+  public final java.util.Set<NoteEvent> marked = new java.util.HashSet<>();
+  public final java.util.Set<RestEvent> markedRests = new java.util.HashSet<>();
+  public Runnable markChanged = () -> {};
+  private Point bandStart;
+  private Rectangle band;
   public static final int LEFT = 42, TOP = 44, BOTTOM = 44, RIGHT = 24;
 
   public NoteCanvas(
@@ -115,6 +121,11 @@ public final class NoteCanvas extends JPanel {
             requestFocusInWindow();
             int rest = hitRest(e.getX(), e.getY());
             if (rest >= 0) {
+              if (!marked.isEmpty() || !markedRests.isEmpty()) {
+                marked.clear();
+                markedRests.clear();
+                markChanged.run();
+              }
               selected = -1;
               selectedRest = rest;
               original = null;
@@ -134,6 +145,17 @@ public final class NoteCanvas extends JPanel {
                     && selected < source.get().size()
                     && handle(source.get().get(selected)).contains(e.getPoint());
             if (!resize) selected = hit(e.getX(), e.getY());
+            if (!resize && selected >= 0 && marked.contains(source.get().get(selected)) && marked.size() > 1) {
+              selected = -1;
+              repaint();
+              return;
+            }
+            boolean hadMarks = !marked.isEmpty() || !markedRests.isEmpty();
+            marked.clear();
+            markedRests.clear();
+            if (hadMarks) markChanged.run();
+            bandStart = !resize && selected < 0 ? e.getPoint() : null;
+            band = null;
             select.accept(selected);
             if (selected >= 0) {
               original = source.get().get(selected);
@@ -152,6 +174,17 @@ public final class NoteCanvas extends JPanel {
               int duration = resize ? Math.max(Model.GRID,
                   Math.min(Model.BAR - start, originalRest.duration() + delta)) : originalRest.duration();
               restEdit.accept(selectedRest, new RestEvent(start, duration));
+              repaint();
+              return;
+            }
+            if (bandStart != null) {
+              band = new Rectangle(bandStart);
+              band.add(e.getPoint());
+              marked.clear();
+              markedRests.clear();
+              for (NoteEvent n : source.get()) if (noteShape(n).intersects(band)) marked.add(n);
+              for (RestEvent r : restSource.get()) if (restBounds(r).intersects(band)) markedRests.add(r);
+              markChanged.run();
               repaint();
               return;
             }
@@ -193,6 +226,15 @@ public final class NoteCanvas extends JPanel {
           }
 
           public void mouseReleased(MouseEvent e) {
+            if (band != null && marked.size() == 1 && markedRests.isEmpty()) {
+              selected = source.get().indexOf(marked.iterator().next());
+              marked.clear();
+              select.accept(selected);
+              markChanged.run();
+            }
+            bandStart = null;
+            band = null;
+            repaint();
             original = null;
             originalRest = null;
             resize = false;
@@ -327,7 +369,7 @@ public final class NoteCanvas extends JPanel {
       Rectangle2D box = restBounds(rest);
       g.setColor(i == selectedRest ? Theme.WASH : Theme.WASH);
       g.fill(box);
-      g.setColor(i == selectedRest ? Theme.ORANGE : Theme.MUTED);
+      g.setColor(i == selectedRest || markedRests.contains(rest) ? Theme.ORANGE : Theme.MUTED);
       g.draw(box);
       g.drawString("쉼 " + rest.duration() / 480.0 + "박", (int) box.getX() + 4, (int) box.getY() + 16);
       if (i == selectedRest && editable)
@@ -342,7 +384,7 @@ public final class NoteCanvas extends JPanel {
       Shape shape = noteShape(n);
       boolean picked = i == selected && editable;
       boolean sounding = playhead >= n.start() && playhead < n.start() + n.gateDuration();
-      SoundShape.paint(g, shape, picked || i == inspected, sounding, !editable);
+      SoundShape.paint(g, shape, picked || i == inspected || (editable && marked.contains(n)), sounding, !editable);
       if (n.articulation() == Articulation.STACCATO) {
         Point2D dot = noteCenter(n);
         g.setColor(Theme.INK);
@@ -363,6 +405,13 @@ public final class NoteCanvas extends JPanel {
       }
     }
     for(SoundShape.LiveNote note:liveSource.get())SoundShape.paintLive(g,liveShape(note));
+    if (band != null) {
+      g.setColor(new Color(Theme.ORANGE.getRed(), Theme.ORANGE.getGreen(), Theme.ORANGE.getBlue(), 40));
+      g.fill(band);
+      g.setColor(Theme.ORANGE);
+      g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {4f, 3f}, 0f));
+      g.draw(band);
+    }
     if (ns.isEmpty() && restSource.get().isEmpty() && liveSource.get().isEmpty()) {
       g.setColor(Theme.MUTED);
       String message = editable ? "아래 건반에서 오늘의 첫 소리를 만들어 보세요." : "기록된 음과 쉼이 없습니다.";

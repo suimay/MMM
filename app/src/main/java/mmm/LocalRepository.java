@@ -485,7 +485,11 @@ public final class LocalRepository implements Repository {
         true,
         p -> {
           String value = p.getProperty("invite." + code);
-          if (value == null) throw new IOException("유효하지 않은 초대 코드입니다. 소유자에게 새 코드를 요청하세요.");
+          if (value == null)
+            throw new IOException(
+                "이 컴퓨터에 없는 초대 코드입니다.\n"
+                    + "로컬 모드의 초대 코드는 코드를 만든 컴퓨터(같은 실행 모드) 안에서만 쓸 수 있어요.\n"
+                    + "다른 컴퓨터와 함께하려면 두 사람 모두 같은 원격 서버에 접속하세요.");
           String[] f = fields(value);
           if (!now.isBefore(Instant.parse(f[1]))) throw new IOException("만료된 초대 코드입니다.");
           String data = p.getProperty("song." + f[0]);

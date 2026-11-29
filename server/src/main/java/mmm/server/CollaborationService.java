@@ -135,7 +135,7 @@ public class CollaborationService {
   }
   public SongDto redeem(String actor,Redeem body) {
     if(body.code()==null||body.code().length()>80)throw ApiFailure.invalid("초대 코드를 확인하세요.");
-    String hash=PasswordCodec.sha256(body.code().strip());
+    String hash=PasswordCodec.sha256(body.code().strip().replace(" ","").toUpperCase(Locale.ROOT));
     List<UUID> ids=db.queryForList("SELECT song_id FROM invite_codes WHERE code_hash=? AND active",UUID.class,hash);
     if(ids.isEmpty())throw new ApiFailure(400,"INVALID_INVITE","유효하지 않은 초대 코드입니다.");
     UUID id=ids.get(0);SongRow row=song(id,true);

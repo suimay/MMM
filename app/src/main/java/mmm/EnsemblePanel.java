@@ -252,13 +252,15 @@ public final class EnsemblePanel extends JPanel {
 
   private void updateInspector() {
     EnsembleData.Member member = list == null ? null : list.getSelectedValue();
-    if (member != null && inspector != null)
+    if (member != null && inspector != null) {
+      app.rememberSelection(date(), member.id(), this);
       inspector.setRecord(
           EnsembleData.find(records, member.id(), date()),
           date(),
           member,
           song.bpm(),
           song.instrument());
+    }
   }
 
   public void openDetail() {

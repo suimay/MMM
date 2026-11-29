@@ -53,7 +53,7 @@ public final class PersonalWeekPanel extends JPanel {
               app.service.today(),
               () -> {
                 selected = day;
-                app.rememberSelection(day, app.service.user());
+                app.rememberSelection(day, app.service.user(), this);
                 if (day.equals(app.service.today())) app.edit(own, day);
                 else app.inspectRecord(own, day, app.service.user(), () -> app.show("S05", this));
               },
@@ -124,7 +124,7 @@ public final class PersonalWeekPanel extends JPanel {
     if (date.isBefore(week) || date.isAfter(week.plusDays(6)) || date.isAfter(app.service.today()))
       return;
     selected = date;
-    app.rememberSelection(date, app.service.user());
+    app.rememberSelection(date, app.service.user(), this);
     List<MidiEngine.Part> parts =
         EnsembleData.parts(
             records,
