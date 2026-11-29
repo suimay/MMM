@@ -1,0 +1,329 @@
+package mmm;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.*;
+import java.time.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.swing.*;
+import mmm.Model.*;
+
+/** In-app, hands-on guide. All practice notes stay in this panel, never in a repository. */
+public final class HelpPanel extends JPanel {
+  private static final String[] TOPICS = {
+    "처음 시작하기", "저장과 기록", "궁금한 점"
+  };
+  private static final String[] HINTS = {
+    "한 마디의 흐름", "하루가 한 주가 되도록", "단축키와 사용 팁"
+  };
+  private final MMM app;
+  private int topic;
+  private final JPanel pages = new JPanel(new CardLayout());
+  private final List<JToggleButton> topics = new ArrayList<>();
+  private final JButton previous = Theme.button("‹ 이전", () -> showTopic(topic - 1));
+  private final JButton next = Theme.dark("다음 ›", () -> showTopic((topic + 1) % TOPICS.length));
+  private final JLabel progress = Theme.muted("");
+  private final List<JScrollPane> scrolls = new ArrayList<>();
+  private final Overview overview = new Overview();
+  private final WeekPicture weekPicture = new WeekPicture();
+
+  public HelpPanel(MMM app, Runnable library) {
+    super(new BorderLayout(20, 18));
+    this.app = app;
+    setName("visual-help");
+    putClientProperty("screenId", "S13");
+    setBorder(BorderFactory.createEmptyBorder(22, 28, 18, 28));
+    JPanel heading = new JPanel(new BorderLayout(12, 0));
+    JPanel title = Theme.column();
+    title.add(Theme.label("사용 가이드", 25));
+    title.add(Box.createVerticalStrut(5));
+    title.add(Theme.muted("소리를 누르고, 모양을 다듬고, 하루를 남겨요."));
+    heading.add(title);
+    heading.add(chip("직접 눌러 익히기"), BorderLayout.EAST);
+    add(heading, BorderLayout.NORTH);
+
+    JPanel side = new JPanel(new BorderLayout(0, 16));
+    side.setPreferredSize(new Dimension(186, 400));
+    JPanel choices = Theme.column();
+    choices.add(Theme.muted("MMM 사용하기"));
+    choices.add(Box.createVerticalStrut(10));
+    ButtonGroup group = new ButtonGroup();
+    for (int i = 0; i < TOPICS.length; i++) {
+      int index = i;
+      JToggleButton choice = new JToggleButton("<html><b>" + TOPICS[i] + "</b><br><small>" + HINTS[i] + "</small></html>");
+      choice.setName("help-topic-" + i);
+      choice.setHorizontalAlignment(SwingConstants.LEFT);
+      choice.setIcon(new TopicIcon(i));
+      choice.setIconTextGap(10);
+      choice.setMaximumSize(new Dimension(220, 55));
+      choice.setPreferredSize(new Dimension(186, 55));
+      choice.addActionListener(e -> showTopic(index));
+      group.add(choice); topics.add(choice); choices.add(choice);
+      choices.add(Box.createVerticalStrut(3));
+    }
+    side.add(choices, BorderLayout.NORTH);
+    JPanel links = Theme.column();
+    links.add(Theme.muted("연습 내용은 내 곡에 저장되지 않아요."));
+    links.add(Box.createVerticalStrut(10));
+    links.add(Theme.button("곡 보관함 열기", library));
+    side.add(links, BorderLayout.SOUTH);
+    add(side, BorderLayout.WEST);
+
+    JPanel content = new JPanel(new BorderLayout(0, 12));
+    page(0, intro()); page(1, saving()); page(2, questions());
+    content.add(pages);
+    JPanel footer = new JPanel(new BorderLayout());
+    footer.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE),
+        BorderFactory.createEmptyBorder(10, 0, 0, 0)));
+    footer.add(Theme.row(previous, progress), BorderLayout.WEST);
+    footer.add(next, BorderLayout.EAST);
+    content.add(footer, BorderLayout.SOUTH);
+    add(content);
+    showTopic(0);
+  }
+
+  private void page(int index, JPanel body) {
+    JPanel column = new JPanel(new BorderLayout(0, 18));
+    column.setBorder(BorderFactory.createEmptyBorder(7, 9, 14, 13));
+    JPanel heading = Theme.column();
+    heading.add(Theme.muted(String.format("가이드  /  %02d", index + 1)));
+    heading.add(Box.createVerticalStrut(9));
+    heading.add(Theme.label(TOPICS[index], 27));
+    heading.add(Box.createVerticalStrut(6));
+    heading.add(Theme.muted(HINTS[index]));
+    column.add(heading, BorderLayout.NORTH);
+    column.add(body, BorderLayout.CENTER);
+    WidthView view = new WidthView();
+    view.setLayout(new BorderLayout()); view.add(column, BorderLayout.NORTH);
+    JScrollPane scroll = new JScrollPane(view);
+    scroll.setBorder(null);
+    scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+    scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+    scroll.getVerticalScrollBar().setUnitIncrement(24);
+    scrolls.add(scroll); pages.add(scroll, Integer.toString(index));
+  }
+
+  public void showTopic(int index) {
+    if (index < 0 || index >= TOPICS.length) return;
+    topic = index;
+    topics.get(index).setSelected(true);
+    topics.get(index).requestFocusInWindow();
+    ((CardLayout) pages.getLayout()).show(pages, Integer.toString(index));
+    progress.setText((index + 1) + " / " + TOPICS.length);
+    previous.setEnabled(index > 0);
+    next.setText(index < TOPICS.length - 1 ? "다음 · " + TOPICS[index + 1] + " ›" : "처음부터 보기 ↺");
+    next.setEnabled(true);
+    scrolls.get(index).getVerticalScrollBar().setValue(0);
+  }
+
+  int selectedTopic() { return topic; }
+
+  private JPanel intro() {
+    JPanel flow = Theme.card(new BorderLayout(0, 12));
+    flow.add(Theme.label("한 마디는 이렇게 만들어져요", 20), BorderLayout.NORTH);
+    overview.setName("help-overview");
+    overview.setPreferredSize(new Dimension(700, 190)); flow.add(overview);
+    flow.add(body("연주한 소리가 눈에 보이는 모양이 됩니다. 마음에 들게 다듬고 저장하면, 하루하루가 한 곡으로 이어져요.", 2), BorderLayout.SOUTH);
+    JPanel steps = new JPanel(new GridLayout(1, 3, 12, 0));
+    steps.add(step("01", "짧게 연주해요", "악기를 고르고 네 박 안에 오늘의 소리를 담아요.", "소리 체험 열기", app::goHome));
+    steps.add(step("02", "눈으로 다듬어요", "음의 길이, 높낮이, 세기를 모양으로 확인해요.", "단축키 보기", () -> showTopic(2)));
+    steps.add(step("03", "하루를 남겨요", "짧은 메모와 함께 저장하고 한 주를 다시 들어요.", "저장 흐름 보기", () -> showTopic(1)));
+    return stack(flow, steps, notice("어디서든 왼쪽 위 mmm 로고를 누르면 홈으로, ‹ 뒤로가기를 누르면 이전 화면으로 돌아가요."));
+  }
+
+  private JPanel saving() {
+    JPanel card = Theme.card(new BorderLayout(0, 12));
+    card.add(Theme.label("오늘 한 마디가, 나의 일주일로", 20), BorderLayout.NORTH);
+    weekPicture.setPreferredSize(new Dimension(680, 215)); card.add(weekPicture);
+    card.add(body("‘하루 저장’ → 저장 내용 확인 → 주간 기록에서 다시 듣기. 메모는 선택 사항이고 공백을 포함해 20자까지 남길 수 있어요.", 2), BorderLayout.SOUTH);
+    JPanel dates = new JPanel(new GridLayout(1, 3, 12, 0));
+    dates.add(info("지난날 · 감상", "지난 날짜의 소리와 메모는 읽기 전용으로 다시 만나요."));
+    dates.add(info("오늘 · 편집", "오늘의 기록은 새로 만들거나 고칠 수 있어요. 저장 전에는 내용을 확인해요."));
+    dates.add(info("다음날 · 기다림", "미래 날짜에는 아직 기록하지 않아요. 하루 한 마디씩 차곡차곡 쌓아가요."));
+    return stack(card, dates,
+        info("주간 기록과 소리 일기장", "개인 곡은 요일의 ▶를 누르면 그날부터 이어 들을 수 있어요. ‘소리 일기장’에서는 날짜·메모로 기록을 찾고 모아서 볼 수 있어요."),
+        notice("이동할 때 저장·버리기·계속 편집을 선택할 수 있어요. 저장에 실패하면 초안은 남아 있으니 문제를 해결한 뒤 다시 저장하세요."));
+  }
+
+  private JPanel questions() {
+    JPanel shortcuts = Theme.card(new BorderLayout(0, 12));
+    shortcuts.add(Theme.label("손에 익으면 더 간편해져요", 20), BorderLayout.NORTH);
+    JPanel keys = new JPanel(new GridLayout(3, 2, 18, 10));
+    keys.add(key("Ctrl / ⌘ + Z", "실행 취소")); keys.add(key("Ctrl / ⌘ + Shift + Z", "다시 실행"));
+    keys.add(key("Ctrl / ⌘ + S", "하루 저장")); keys.add(key("Esc", "모든 소리 정지"));
+    keys.add(key("Alt + ←", "이전 화면")); keys.add(key("Alt + Home", "홈으로 이동"));
+    shortcuts.add(keys);
+    JPanel answers = stack(
+        disclosure("소리가 나지 않아요", "기기 음량과 앱 설정의 음량을 확인해주세요. 악기나 건반을 한 번 클릭한 뒤 연주해보세요. 화면 아래에 MIDI 장치를 열 수 없다는 안내가 있으면 다른 오디오 앱을 닫고 다시 실행해보세요."),
+        disclosure("어제 기록을 고칠 수 있나요?", "편집은 오늘 기록만 할 수 있어요. 지난날과 ‘저장본 감상’은 읽기 전용이에요. 날짜가 바뀐 뒤 이전 날짜의 초안은 저장되지 않으며 내용은 유지됩니다."),
+        disclosure("저장은 어디에 되나요?", app.service.remote() ? "현재 원격 모드이므로 계정과 곡의 기록은 연결된 서버에 저장됩니다. 다른 기기도 같은 서버 주소로 연결해야 같은 기록을 볼 수 있어요." : "현재 로컬 모드이므로 기록은 이 기기에 저장됩니다. 개발 미리보기·시연 모드·일반 모드는 저장 공간이 나뉘어 있어요. 원격 모드는 서버에 기록합니다."),
+        disclosure("감정으로 고른 화음은 내 감정인가요?", "감정 태그는 화음의 분위기를 찾는 참고 표현이에요. 내 감정을 자동으로 진단하지 않으며, 사람과 음색·음역·연주 방식에 따라 다르게 들릴 수 있어요."));
+    JTabbedPane details = new JTabbedPane();
+    details.addTab("앱 안내", body("MMM은 악기 연주, 소리 모양 편집, 하루 저장, 주간 감상을 제공해요. 악보·출력에서 인쇄와 MIDI 내보내기를 사용할 수 있어요. 시작 화면에서 소리를 체험하고 오늘의 기록을 만들어보세요.", 5));
+    details.addTab("수업 요소 안내", new ComponentGuide());
+    details.setPreferredSize(new Dimension(680, 340));
+    return stack(shortcuts, answers, details);
+  }
+
+  private static JPanel stack(Component... children) {
+    JPanel stack = new JPanel(new ColumnLayout());
+    for (Component child : children) stack.add(child);
+    return stack;
+  }
+
+  /** Keep natural card heights when the viewport narrows; overflow belongs in the scroll pane. */
+  private static class ColumnLayout implements LayoutManager {
+    public void addLayoutComponent(String name, Component c) {}
+    public void removeLayoutComponent(Component c) {}
+    public Dimension preferredLayoutSize(Container parent) {
+      Insets in = parent.getInsets(); int width = 0, height = 0;
+      for (Component c : parent.getComponents()) if (c.isVisible()) {
+        Dimension size = c.getPreferredSize(); width = Math.max(width, size.width); height += size.height + 14;
+      }
+      return new Dimension(width + in.left + in.right, height + in.top + in.bottom);
+    }
+    public Dimension minimumLayoutSize(Container parent) {
+      return new Dimension(0, preferredLayoutSize(parent).height);
+    }
+    public void layoutContainer(Container parent) {
+      Insets in = parent.getInsets(); int y = in.top, width = Math.max(0, parent.getWidth() - in.left - in.right);
+      for (Component c : parent.getComponents()) if (c.isVisible()) {
+        int height = c.getPreferredSize().height; c.setBounds(in.left, y, width, height); y += height + 14;
+      }
+    }
+  }
+
+  private static JTextArea body(String text, int rows) {
+    JTextArea body = new JTextArea(text, rows, 0);
+    body.setFont(Theme.font(14, false)); body.setForeground(Theme.MUTED);
+    body.setEditable(false); body.setFocusable(false); body.setOpaque(false);
+    body.setLineWrap(true); body.setWrapStyleWord(true);
+    body.setBorder(null); return body;
+  }
+
+  private static JLabel chip(String text) {
+    JLabel label = Theme.muted(text);
+    label.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+    return label;
+  }
+
+  private static JPanel info(String title, String text) {
+    JPanel card = Theme.card(new BorderLayout(0, 9));
+    card.add(Theme.label(title, 16), BorderLayout.NORTH); card.add(body(text, 4)); return card;
+  }
+
+  private static JPanel step(String number, String title, String text, String action, Runnable run) {
+    JPanel card = Theme.card(new BorderLayout(0, 10));
+    JPanel heading = Theme.column(); heading.add(Theme.muted(number)); heading.add(Box.createVerticalStrut(8)); heading.add(Theme.label(title, 18));
+    card.add(heading, BorderLayout.NORTH); card.add(body(text, 3)); card.add(Theme.button(action, run), BorderLayout.SOUTH); return card;
+  }
+
+  private static JPanel notice(String text) {
+    JPanel note = new JPanel(new BorderLayout(12, 0));
+    note.setBorder(BorderFactory.createEmptyBorder(8, 5, 4, 5));
+    note.add(Theme.label("i", 18), BorderLayout.WEST); note.add(body(text, 2)); return note;
+  }
+
+  private static JPanel key(String keys, String action) {
+    JPanel row = new JPanel(new BorderLayout(12, 0));
+    row.add(Theme.label(keys, 13)); row.add(Theme.muted(action), BorderLayout.EAST); return row;
+  }
+
+  private static JPanel disclosure(String question, String answer) {
+    JPanel card = Theme.card(new BorderLayout(0, 9));
+    JTextArea text = body(answer, 4); text.setVisible(false);
+    JButton toggle = Theme.button(question + "  +", () -> {});
+    toggle.setHorizontalAlignment(SwingConstants.LEFT);
+    toggle.addActionListener(e -> {
+      boolean open = !text.isVisible(); text.setVisible(open); toggle.setText(question + (open ? "  −" : "  +"));
+      card.revalidate(); card.repaint();
+    });
+    card.add(toggle, BorderLayout.NORTH); card.add(text); return card;
+  }
+
+  private static class WidthView extends JPanel implements Scrollable {
+    WidthView() { setOpaque(true); setBackground(Theme.PAPER); }
+    public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+    public int getScrollableUnitIncrement(Rectangle r, int axis, int direction) { return 24; }
+    public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) { return Math.max(24, r.height - 40); }
+    public boolean getScrollableTracksViewportWidth() { return true; }
+    public boolean getScrollableTracksViewportHeight() { return false; }
+  }
+
+  private static class TopicIcon implements Icon {
+    private final int topic;
+    TopicIcon(int topic) { this.topic = topic; }
+    public int getIconWidth() { return 24; }
+    public int getIconHeight() { return 28; }
+    public void paintIcon(Component c, Graphics raw, int x, int y) {
+      Graphics2D g = Theme.graphics(raw); g.translate(x, y + 2); g.setColor(Theme.MUTED); g.setStroke(new BasicStroke(1.3f));
+      g.drawRoundRect(1, 1, 21, 21, 7, 7); g.setFont(Theme.font(11, true));
+      g.drawString(Integer.toString(topic + 1), 8, 16); g.dispose();
+    }
+  }
+
+  private static void text(Graphics2D g, String text, int x, int y, int size, boolean bold) {
+    g.setColor(bold ? Theme.INK : Theme.MUTED); g.setFont(Theme.font(size, bold)); g.drawString(text, x, y);
+  }
+
+  /** Diagram gaps reveal the card below; repaint that background before each animation frame. */
+  private static class GuidePicture extends JPanel {
+    GuidePicture() { setOpaque(false); }
+  }
+
+  private static class Overview extends GuidePicture {
+    protected void paintComponent(Graphics raw) {
+      super.paintComponent(raw);
+      Graphics2D g = Theme.graphics(raw); int w = getWidth(), h = getHeight();
+      int gap = 35, cell = Math.max(1, (w - gap * 2) / 3);
+      for (int i = 0; i < 3; i++) {
+        int x = i * (cell + gap);
+        Theme.surface(g, x + 2, 3, cell - 6, h - 10, 18, true, false);
+        text(g, new String[]{"연주", "다듬기", "기록"}[i], x + 17, 31, 13, true);
+        if (i == 0) {
+          int kw = Math.max(1, (cell - 34) / 7), top = 64;
+          for (int k = 0; k < 7; k++) {
+            Theme.surface(g, x + 16 + k * kw, top, kw - 2, 80, 5, false, k == 2);
+            if (k != 2 && k != 6) { g.setColor(Theme.INK); g.fillRoundRect(x + 16 + (k + 1) * kw - kw / 3, top, kw * 2 / 3, 46, 4, 4); }
+          }
+        } else if (i == 1) {
+          for (int k = 1; k <= 3; k++) { g.setColor(Theme.LINE); g.drawLine(x + 16, 58 + k * 26, x + cell - 18, 58 + k * 26); }
+          SoundShape.paint(g, SoundShape.contour(x + 19, 118, cell * .38, 12), false, false, false);
+          SoundShape.paint(g, SoundShape.contour(x + cell * .49, 84, cell * .39, 19), true, false, false);
+        } else {
+          for (int k = 0; k < 4; k++) {
+            int xx = x + 17 + k * (cell - 34) / 4;
+            Theme.surface(g, xx, 61, (cell - 45) / 4, 83, 8, k == 2, false);
+            SoundShape.paint(g, SoundShape.contour(xx + 5, 102 - k * 5, Math.max(9, (cell - 70) / 4), 7), false, false, false);
+          }
+        }
+        if (i < 2) text(g, "→", x + cell + 8, h / 2 + 5, 18, false);
+      }
+      g.dispose();
+    }
+  }
+
+  private final class WeekPicture extends GuidePicture {
+    protected void paintComponent(Graphics raw) {
+      super.paintComponent(raw);
+      Graphics2D g = Theme.graphics(raw); int w = getWidth();
+      LocalDate today = app.service.today(), monday = Model.monday(today);
+      for (int d = 0; d < 7; d++) {
+        LocalDate day = monday.plusDays(d); int x = d * w / 7, width = w / 7 - 8;
+        Theme.surface(g, x + 2, 6, width, 168, 14, day.equals(today), false);
+        text(g, new String[]{"월", "화", "수", "목", "금", "토", "일"}[d], x + 14, 34, 12, false);
+        text(g, Integer.toString(day.getDayOfMonth()), x + 14, 61, 21, true);
+        if (!day.isAfter(today)) {
+          SoundShape.paint(g, SoundShape.contour(x + 12, 101, Math.max(12, width - 23), 11 + d % 3 * 3), day.equals(today), false, false);
+          text(g, day.equals(today) ? "오늘 · 편집" : "감상", x + 12, 149, 11, day.equals(today));
+        } else { text(g, "아직", x + 13, 104, 12, false); }
+      }
+      text(g, "하루 저장    →    저장 확인    →    주간 기록", 8, 205, 13, true); g.dispose();
+    }
+  }
+
+
+}

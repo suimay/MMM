@@ -777,8 +777,11 @@ public final class GuiFlowTest {
             call("help", new Class<?>[] {});
             check(get("screen").equals("S13"), "S13 help accessible");
             capture("S13-help");
+            find(app.getContentPane(), HelpPanel.class).showTopic(2);
             JTabbedPane helpTabs = find(app.getContentPane(), JTabbedPane.class);
             helpTabs.setSelectedIndex(helpTabs.getTabCount() - 1);
+            app.validate();
+            helpTabs.scrollRectToVisible(new Rectangle(helpTabs.getSize()));
             capture("S13-components");
             call("login", new Class<?>[] {String.class}, "demo");
             check(get("screen").equals("S02"), "S02 login accessible");
