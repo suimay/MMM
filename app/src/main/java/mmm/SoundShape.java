@@ -21,14 +21,14 @@ public final class SoundShape {
     return Timbre.KEYS;
   }
 
-  /** Flat swatches identify instruments; their interiors have no shading or texture. */
+  /** Soft colours echo instrument materials; each note keeps one unshaded fill. */
   private static Color tone(int program) {
     return switch (timbre(program)) {
-      case KEYS -> new Color(0x7479D4);
-      case BELL -> new Color(0xB09AC6);
-      case BASS -> new Color(0x8975B5);
-      case GUITAR -> new Color(0xDD8D7B);
-      case DRUMS -> new Color(0xDFC15A);
+      case KEYS -> new Color(0xC5CDD6);   // Pearl/silver grey from the keyboard's neutral keys.
+      case BELL -> new Color(0xC6D5D0);   // Pale silver-green for saved bell instruments.
+      case BASS -> new Color(0xB4B3BE);   // The charcoal bass body, lifted to a soft graphite.
+      case GUITAR -> new Color(0xE4C49F); // Light maple/amber from the wooden guitar body.
+      case DRUMS -> new Color(0xDBB2A9);  // Muted coral from the reddish drum shells.
     };
   }
 
@@ -53,8 +53,6 @@ public final class SoundShape {
     Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
     if (b.isEmpty()) { g.dispose(); return; }
     Color fill=tone(program);
-    if(sounding) fill=new Color((int)(fill.getRed()*.90),
-        (int)(fill.getGreen()*.90),(int)(fill.getBlue()*.90));
     g.setColor(fill);g.fill(shape);
     // Keep individual chord tones readable where two solid fills overlap.
     g.setStroke(new BasicStroke(.85f));g.setColor(fill.darker());g.draw(shape);
