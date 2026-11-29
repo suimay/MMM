@@ -48,6 +48,7 @@ public final class MMM extends JFrame {
   private JPanel glass;
   private final Path dataPath;
   private javax.swing.Timer viewerTimer;
+  private final JLabel logo = Theme.label("mmm", 25);
   private final JLabel breadcrumb = Theme.muted("하루 한 마디");
   private final JButton back = Theme.button("‹ 보관함", () -> guard(this::library));
   private List<EnsembleData.Member> currentMembers = List.of();
@@ -69,7 +70,27 @@ public final class MMM extends JFrame {
         new CompoundBorder(new MatteBorder(0, 0, 1, 0, Theme.LINE), new EmptyBorder(8, 20, 8, 20)));
     JPanel identity =
         Theme.row(
-            Theme.label("mmm", 25), new JSeparator(SwingConstants.VERTICAL), back, breadcrumb);
+            logo, new JSeparator(SwingConstants.VERTICAL), back, breadcrumb);
+    logo.setToolTipText("홈 · 시작 화면으로 이동 · Alt+Home");
+    logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    logo.setFocusable(true);
+    logo.getAccessibleContext().setAccessibleName("mmm · 홈으로 이동");
+    logo.addMouseListener(new MouseAdapter() {
+      public void mouseClicked(MouseEvent e) {
+        if (SwingUtilities.isLeftMouseButton(e)) goHome();
+      }
+    });
+    logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ENTER"), "navigate-home");
+    logo.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("SPACE"), "navigate-home");
+    logo.getActionMap().put("navigate-home", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goHome(); }
+    });
+    getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_HOME, InputEvent.ALT_DOWN_MASK), "navigate-home");
+    getRootPane().getActionMap().put("navigate-home", new AbstractAction() {
+      public void actionPerformed(ActionEvent e) { goHome(); }
+    });
+
     nav.add(identity);
     JButton more = Theme.button("메뉴 ···", () -> {});
     more.addActionListener(
@@ -406,6 +427,12 @@ public final class MMM extends JFrame {
     cards.revalidate();
     cards.repaint();
     updateBanner();
+  }
+
+  public void goHome() {
+    if (busy) return;
+    stopSound();
+    guard(this::start);
   }
 
   public void stopSound() {
