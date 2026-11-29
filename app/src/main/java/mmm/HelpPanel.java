@@ -344,8 +344,32 @@ public final class HelpPanel extends JPanel {
     app.play(ensembleParts(whole), (whole ? 3 : 1) * Model.BAR, 90);
   }
 
-  @Override public void addNotify() { super.addNotify(); if (animation != null) animation.start(); }
-  @Override public void removeNotify() { animation.stop(); stopPractice(); super.removeNotify(); }
+  /** On the instrument page the keyboard plays the chosen practice instrument without clicking it first. */
+  private boolean swallowTyped;
+  private final KeyEventDispatcher keyRouter = this::routeKey;
+  private boolean routeKey(KeyEvent e) {
+    if (e.getID() == KeyEvent.KEY_TYPED) { boolean swallow = swallowTyped; swallowTyped = false; return swallow; }
+    if (topic != 1 || !isShowing()) return false;
+    Component owner = e.getComponent();
+    if (owner == null || SwingUtilities.getWindowAncestor(owner) != SwingUtilities.getWindowAncestor(this)) return false;
+    KeyPlayable surface = instrument == 1 ? bass : instrument == 2 ? guitar : instrument == 3 ? drums : piano;
+    if (owner == surface) return false;
+    if (e.getID() == KeyEvent.KEY_RELEASED) return surface.keyUp(e.getKeyCode());
+    if (e.getID() != KeyEvent.KEY_PRESSED || owner instanceof javax.swing.text.JTextComponent
+        || e.isControlDown() || e.isAltDown() || e.isMetaDown()) return false;
+    if (!surface.keyDown(e.getKeyCode())) return false;
+    swallowTyped = true;
+    return true;
+  }
+  @Override public void addNotify() {
+    super.addNotify(); if (animation != null) animation.start();
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyRouter);
+  }
+  @Override public void removeNotify() {
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyRouter);
+    animation.stop(); stopPractice(); super.removeNotify();
+  }
 
   private static JPanel stack(Component... children) {
     JPanel stack = new JPanel(new ColumnLayout());
