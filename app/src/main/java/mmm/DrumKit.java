@@ -43,19 +43,16 @@ public final class DrumKit extends PlayableSurface {
       return new Point((int)Math.round(left()+(piece.x+piece.w/2)*scale()),(int)Math.round(48+(piece.y+piece.h*(pitch==46?.80:.40))*scale()));
     throw new IllegalArgumentException("Unknown drum pad");
   }
-  // Front view: red-brown lacquer shells, chrome hardware, tan bronze cymbals on tripod stands.
+  // Flat front view: red-brown shells, silver hardware and tan bronze cymbals on tripod stands.
   private static final double FLOOR=372;
-  private static final Color LACQUER_LIGHT=new Color(196,92,50), LACQUER=new Color(150,58,28), LACQUER_DARK=new Color(84,30,14),
-      CHROME_LIGHT=new Color(246,246,244), CHROME=new Color(186,188,192), CHROME_DARK=new Color(108,110,116),
+  private static final Color LACQUER=new Color(150,58,28), LACQUER_DARK=new Color(84,30,14),
+      CHROME=new Color(186,188,192), CHROME_DARK=new Color(108,110,116),
       HEAD=new Color(236,234,228), HEAD_SHADE=new Color(184,182,176), BRONZE_LIGHT=new Color(232,208,164),
       BRONZE=new Color(205,170,118), BRONZE_DARK=new Color(140,104,62), RUBBER=new Color(34,34,36);
 
   private static void tube(Graphics2D g,double x1,double y1,double x2,double y2,float width) {
     g.setStroke(new BasicStroke(width+1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(CHROME_DARK);g.draw(new Line2D.Double(x1,y1,x2,y2));
     g.setStroke(new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(CHROME);g.draw(new Line2D.Double(x1,y1,x2,y2));
-    g.setStroke(new BasicStroke(Math.max(1f,width*.35f),BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(CHROME_LIGHT);
-    double dx=x2-x1,dy=y2-y1,len=Math.max(1,Math.hypot(dx,dy)),ox=-dy/len*width*.2,oy=dx/len*width*.2;
-    g.draw(new Line2D.Double(x1+ox,y1+oy,x2+ox,y2+oy));
   }
   private static void foot(Graphics2D g,double x,double y){g.setColor(RUBBER);g.fill(new RoundRectangle2D.Double(x-7,y-6,14,9,5,5));}
   /** Upright tube ending in three splayed legs with rubber feet. */
@@ -72,15 +69,12 @@ public final class DrumKit extends PlayableSurface {
     Ellipse2D under=new Ellipse2D.Double(cx-w/2,cy-h/2+3,w,h);
     g.setColor(BRONZE_DARK);g.fill(under);
     Ellipse2D plate=new Ellipse2D.Double(cx-w/2,cy-h/2,w,h);
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(cx-w*.12,cy-h*.2),(float)(w*.58),new float[]{0f,.6f,1f},
-        new Color[]{active?Theme.ACCENT_LIGHT:BRONZE_LIGHT,active?Theme.ACCENT:BRONZE,active?Theme.ACCENT_DEEP:BRONZE_DARK}));
+    g.setColor(active?Theme.ACCENT:BRONZE);
     g.fill(plate);
     g.setStroke(new BasicStroke(.8f));
     for(int i=1;i<7;i++){double k=1-i*.12;g.setColor(new Color(110,76,40,i%2==0?46:24));g.draw(new Ellipse2D.Double(cx-w*k/2,cy-h*k/2,w*k,h*k));}
-    g.setColor(new Color(255,246,226,120));g.setStroke(new BasicStroke(3f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-    g.draw(new Arc2D.Double(cx-w*.42,cy-h*.38,w*.84,h*.76,110,60,Arc2D.OPEN));
     Ellipse2D bell=new Ellipse2D.Double(cx-w*.10,cy-h*.42,w*.20,h*.62);
-    g.setPaint(new GradientPaint((float)cx,(float)(cy-h*.4),BRONZE_LIGHT,(float)cx,(float)(cy+h*.2),BRONZE));g.fill(bell);
+    g.setColor(active?Theme.ACCENT_LIGHT:BRONZE_LIGHT);g.fill(bell);
     g.setColor(RUBBER);g.fill(new RoundRectangle2D.Double(cx-5,cy-h*.48-7,10,9,3,3)); // wing nut and felt
     g.setColor(active?Theme.ACCENT_INK:new Color(120,88,50));g.setStroke(new BasicStroke(active?3f:1.1f));g.draw(plate);
     g.setTransform(old);
@@ -89,39 +83,36 @@ public final class DrumKit extends PlayableSurface {
   private void shell(Graphics2D g,double x,double y,double w,double h,boolean active,boolean chromeShell) {
     double ellipse=Math.max(14,w*.22),top=y+ellipse/2,bottom=y+h-ellipse/2;
     Rectangle2D body=new Rectangle2D.Double(x,top,w,bottom-top);
-    Color dark=chromeShell?CHROME_DARK:LACQUER_DARK,mid=chromeShell?CHROME:LACQUER,light=chromeShell?CHROME_LIGHT:LACQUER_LIGHT;
-    g.setPaint(new LinearGradientPaint((float)x,0f,(float)(x+w),0f,new float[]{0f,.28f,.55f,1f},new Color[]{dark,light,mid,dark}));
+    g.setColor(chromeShell?CHROME:LACQUER);
     g.fill(body);g.fill(new Ellipse2D.Double(x,bottom-ellipse/2,w,ellipse));
     // bottom hoop (front half) and lugs
     g.setColor(CHROME);g.setStroke(new BasicStroke(3f));g.draw(new Arc2D.Double(x,bottom-ellipse/2,w,ellipse,180,180,Arc2D.OPEN));
     int lugs=w>150?5:4;
     for(int i=0;i<lugs;i++){double lx=x+w*(i+.5)/lugs,ly=top+(bottom-top)*.30,lh=(bottom-top)*.40;
-      g.setPaint(new GradientPaint((float)lx-3,0f,CHROME_LIGHT,(float)lx+3,0f,CHROME_DARK));g.fill(new RoundRectangle2D.Double(lx-3.5,ly,7,lh,5,5));}
+      g.setColor(chromeShell?CHROME_DARK:CHROME);g.fill(new RoundRectangle2D.Double(lx-3.5,ly,7,lh,5,5));}
     if(!chromeShell){g.setColor(new Color(236,226,200));g.fill(new Ellipse2D.Double(x+w/2-9,top+(bottom-top)*.55,18,9));}
     // top head and hoop
     Ellipse2D head=new Ellipse2D.Double(x+2,y+1,w-4,ellipse-2);
-    g.setPaint(new GradientPaint((float)x,(float)y,active?Theme.ACCENT_LIGHT:HEAD,(float)(x+w),(float)(y+ellipse),active?Theme.ACCENT:HEAD_SHADE));g.fill(head);
-    g.setColor(CHROME_LIGHT);g.setStroke(new BasicStroke(3.4f));g.draw(new Ellipse2D.Double(x,y,w,ellipse));
+    g.setColor(active?Theme.ACCENT:HEAD);g.fill(head);
+    g.setColor(CHROME);g.setStroke(new BasicStroke(3.4f));g.draw(new Ellipse2D.Double(x,y,w,ellipse));
     g.setColor(CHROME_DARK);g.setStroke(new BasicStroke(1f));g.draw(new Ellipse2D.Double(x,y+1.5,w,ellipse));
-    if(active){g.setColor(new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),70));g.fill(body);
-      g.setColor(Theme.ACCENT_INK);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(x,y,w,ellipse));}
+    if(active){g.setColor(Theme.ACCENT_INK);g.setStroke(new BasicStroke(3f));g.draw(new Ellipse2D.Double(x,y,w,ellipse));}
   }
   private void kick(Graphics2D g,Piece p,boolean active) {
     double cx=p.x+p.w/2,cy=p.y+p.h/2,r=p.w/2;
     // spurs
     tube(g,p.x+18,cy+r*.35,p.x-26,FLOOR,3.4f);tube(g,p.x+p.w-18,cy+r*.35,p.x+p.w+26,FLOOR,3.4f);
     foot(g,p.x-26,FLOOR);foot(g,p.x+p.w+26,FLOOR);
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(cx-r*.3,cy-r*.3),(float)r,new float[]{0f,1f},new Color[]{LACQUER_LIGHT,LACQUER_DARK}));
+    g.setColor(LACQUER);
     g.fill(new Ellipse2D.Double(cx-r,cy-r,2*r,2*r));
     double hoop=r*.90;
     g.setColor(CHROME);g.setStroke(new BasicStroke(4f));g.draw(new Ellipse2D.Double(cx-hoop,cy-hoop,2*hoop,2*hoop));
     double head=r*.84;
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(cx-head*.25,cy-head*.3),(float)(head*1.2),new float[]{0f,1f},
-        new Color[]{active?Theme.ACCENT_LIGHT:new Color(214,212,208),active?Theme.ACCENT:new Color(150,148,144)}));
+    g.setColor(active?Theme.ACCENT:HEAD_SHADE);
     g.fill(new Ellipse2D.Double(cx-head,cy-head,2*head,2*head));
     for(int i=0;i<12;i++){double a=2*Math.PI*i/12,lx=cx+Math.cos(a)*r*.95,ly=cy+Math.sin(a)*r*.95;
       AffineTransform old=g.getTransform();g.rotate(a,lx,ly);
-      g.setPaint(new GradientPaint((float)lx,(float)ly-4,CHROME_LIGHT,(float)lx,(float)ly+4,CHROME_DARK));g.fill(new RoundRectangle2D.Double(lx-7,ly-4,14,8,4,4));
+      g.setColor(CHROME);g.fill(new RoundRectangle2D.Double(lx-7,ly-4,14,8,4,4));
       g.setTransform(old);}
     g.setColor(active?Theme.ACCENT_INK:LACQUER_DARK);g.setStroke(new BasicStroke(active?4f:1.5f));g.draw(new Ellipse2D.Double(cx-r,cy-r,2*r,2*r));
   }
@@ -134,21 +125,11 @@ public final class DrumKit extends PlayableSurface {
     g.setColor(Theme.ACCENT_DEEP);g.setFont(key);centered(g,p.shortcut,(int)(cx),(int)(cy+h/2-6));
   }
   private boolean active(Piece p){return sounding(p.pitch)||(p.pitch==42&&sounding(46));}
-  /** Soft accent glow behind a struck piece; the instrument's material colours stay unchanged. */
-  private static void glow(Graphics2D g,double cx,double cy,double w,double h) {
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(cx,cy),(float)(Math.max(w,h)*.62),new float[]{0f,.6f,1f},
-        new Color[]{new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),150),
-          new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),70),
-          new Color(Theme.ACCENT.getRed(),Theme.ACCENT.getGreen(),Theme.ACCENT.getBlue(),0)}));
-    g.fill(new Ellipse2D.Double(cx-w*.62,cy-h*.62-(h<w*.3?w*.12:0),w*1.24,h*1.24+(h<w*.3?w*.24:0)));
-  }
   private Piece piece(int pitch){for(Piece p:PIECES)if(p.pitch==pitch)return p;throw new IllegalArgumentException();}
   @Override protected void paintComponent(Graphics raw) {
     super.paintComponent(raw);Graphics2D g=Theme.graphics(raw);
     Theme.surface(g,3,2,getWidth()-8,getHeight()-9,22,false,false);
     double scale=scale();g.translate(left(),48);g.scale(scale,scale);
-    g.setPaint(new RadialGradientPaint(new Point2D.Double(STAGE/2,FLOOR),(float)(STAGE*.55),new float[]{0f,1f},new Color[]{new Color(0,0,0,46),new Color(0,0,0,0)}));
-    g.fill(new Ellipse2D.Double(-20,FLOOR-30,STAGE+40,60));
     Piece crash=piece(49),ride=piece(51),hat=piece(42),floor=piece(41),snare=piece(38),high=piece(48),mid=piece(45),kick=piece(36);
     // Stands behind everything.
     tripod(g,crash.x+crash.w*.5,crash.y+crash.h*.5,58);
@@ -164,7 +145,6 @@ public final class DrumKit extends PlayableSurface {
     tube(g,holder,kick.y+18,holder,high.y+high.h*.55,6f);
     tube(g,holder,high.y+high.h*.62,high.x+high.w*.72,high.y+high.h*.70,4f);
     tube(g,holder,mid.y+mid.h*.62,mid.x+mid.w*.28,mid.y+mid.h*.70,4f);
-    for(Piece p:PIECES)if(active(p))glow(g,p.x+p.w/2,p.y+p.h/2,p.w,p.h);
     // Shells and cymbals, back to front.
     shell(g,high.x,high.y,high.w,high.h,active(high),false);
     shell(g,mid.x,mid.y,mid.w,mid.h,active(mid),false);
