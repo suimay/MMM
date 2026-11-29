@@ -95,6 +95,21 @@ public final class MusicService {
     return List.copyOf(members);
   }
 
+  public record SharedWeekSnapshot(Song song, List<Phrase> records, List<EnsembleData.Member> members) {
+    public SharedWeekSnapshot { records=List.copyOf(records);members=List.copyOf(members); }
+  }
+
+  public SharedWeekSnapshot sharedWeek(String songId, LocalDate week) throws IOException {
+    Song song=access(songId);
+    if(!song.shared())throw new IOException("공동 곡에서만 참여자 기록을 갱신할 수 있어요.");
+    List<EnsembleData.Member> members=participants(songId);
+    List<Phrase> records=repository instanceof RemoteRepository remote
+        ? remote.phrases(songId,week,week.plusDays(6))
+        : repository.phrases(songId).stream()
+            .filter(p->!p.date().isBefore(week)&&!p.date().isAfter(week.plusDays(6))).toList();
+    return new SharedWeekSnapshot(song,records,members);
+  }
+
   public Phrase save(Phrase draft) throws IOException {
     if (repository instanceof RemoteRepository remote) {
       requireLogin();
@@ -126,11 +141,11 @@ public final class MusicService {
     return s;
   }
 
-  public void join(String code) throws IOException {
+  public Song join(String code) throws IOException {
     requireLogin();
     // Codes are shown in upper case; accept pasted spaces and lower-case typing.
     String normalized = code == null ? "" : code.strip().replace(" ", "").toUpperCase(java.util.Locale.ROOT);
-    repository.redeem(normalized, user, clock.instant());
+    return repository.redeem(normalized, user, clock.instant());
   }
 
   public String invite(String id) throws IOException {

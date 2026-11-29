@@ -220,6 +220,23 @@ public final class RecordInspector extends JPanel implements Scrollable {
     return phrase;
   }
 
+  /** Background updates retain the inspected sound if that sound still exists. */
+  void refreshRecord(Phrase value,LocalDate date,EnsembleData.Member member,int bpm,int defaultInstrument) {
+    Phrase previous=phrase;
+    int noteIndex=canvas.inspected,restIndex=canvas.selectedRest;
+    NoteEvent note=previous!=null&&noteIndex>=0&&noteIndex<previous.notes().size()?previous.notes().get(noteIndex):null;
+    RestEvent rest=previous!=null&&restIndex>=0&&restIndex<previous.rests().size()?previous.rests().get(restIndex):null;
+    setRecord(value,date,member,bpm,defaultInstrument);
+    if(previous==null||value==null||!previous.key().equals(value.key()))return;
+    if(note!=null) {
+      int index=noteIndex<value.notes().size()&&note.equals(value.notes().get(noteIndex))?noteIndex:value.notes().indexOf(note);
+      if(index>=0)selectNote(index);
+    } else if(rest!=null) {
+      int index=value.rests().indexOf(rest);
+      if(index>=0){canvas.selectedRest=index;canvas.restSelect.accept(index);canvas.repaint();}
+    }
+  }
+
   public void playSelected() {
     if (phrase == null || canvas.inspected < 0 || canvas.inspected >= phrase.notes().size()) return;
     NoteEvent n = phrase.notes().get(canvas.inspected);

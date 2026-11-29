@@ -33,5 +33,5 @@ public interface Repository {
 
   String invite(String id, String actor, java.time.Instant expires) throws IOException;
 
-  void redeem(String code, String actor, java.time.Instant now) throws IOException;
+  Song redeem(String code, String actor, java.time.Instant now) throws IOException;
 }

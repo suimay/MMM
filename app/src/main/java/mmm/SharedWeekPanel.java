@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.time.*;
 import java.util.List;
+import java.util.Objects;
 import javax.swing.*;
 import javax.swing.table.*;
 import mmm.Model.*;
@@ -11,9 +12,9 @@ import mmm.Model.*;
 /** S08: participant × day scorecard, with an actual record inspector. */
 public final class SharedWeekPanel extends JPanel {
   private final MMM app;
-  private final Song song;
-  private final List<Phrase> records;
-  private final List<EnsembleData.Member> members;
+  private Song song;
+  private List<Phrase> records;
+  private List<EnsembleData.Member> members;
   private final LocalDate week;
   public final JTable table;
   public final RecordInspector inspector;
@@ -27,6 +28,14 @@ public final class SharedWeekPanel extends JPanel {
   private boolean playingWeek, playingAll;
   public final DayPlaybackBar dayBar;
   private javax.swing.Timer timer;
+  static final int SYNC_INTERVAL_MS=2000;
+  private final JLabel syncStatus=Theme.muted("자동 갱신");
+  private final JLabel songTitle=Theme.label("",26),songSubtitle=Theme.muted("");
+  private javax.swing.Timer syncTimer;
+  private SwingWorker<MusicService.SharedWeekSnapshot,Void> syncWorker;
+  private boolean syncActive,updating;
+  private int syncFailures,syncGeneration;
+  private LocalDate displayedToday;
 
   public SharedWeekPanel(
       MMM app, Song song, List<Phrase> records, List<EnsembleData.Member> members, LocalDate week) {
@@ -36,23 +45,15 @@ public final class SharedWeekPanel extends JPanel {
     this.records = List.copyOf(records);
     this.members = List.copyOf(members);
     this.week = week;
+    displayedToday=app.service.today();
     setBorder(BorderFactory.createEmptyBorder(24, 30, 20, 30));
     JPanel heading = new JPanel(new BorderLayout());
     JPanel title = Theme.column();
-    title.add(Theme.label(song.name(), 26));
-    title.add(
-        Theme.muted(
-            "함께하는 곡 · "
-                + week
-                + " — "
-                + week.plusDays(6)
-                + " · 공통 "
-                + song.bpm()
-                + " BPM · " + (app.service.remote() ? "원격 공동 기록" : "로컬 모의")));
+    title.add(songTitle);title.add(songSubtitle);updateHeading();
     heading.add(title);
     heading.add(
         Theme.row(
-            Theme.button("초대", () -> app.showInvite(song)),
+            Theme.button("초대", () -> app.showInvite(this.song)),
             Theme.button("곡 관리", app::showManagement)),
         BorderLayout.EAST);
     add(heading, BorderLayout.NORTH);
@@ -64,15 +65,18 @@ public final class SharedWeekPanel extends JPanel {
             Theme.button("이번 주", () -> app.moveWeek(0)),
             Theme.button("다음주 →", () -> app.moveWeek(1)));
     weekNavigation.setName("shared-week-navigation");
-    JPanel refresh = Theme.row(Theme.button("새로고침", app::week));
+    syncStatus.setName("shared-sync-status");
+    syncStatus.setVisible(app.service.remote());
+    syncStatus.setToolTipText("약 2초마다 참여자와 현재 주간 기록을 자동으로 확인합니다.");
+    JPanel refresh = Theme.row(syncStatus,Theme.button("새로고침", app::week));
     JPanel calendarTools = new JPanel(new BorderLayout(16, 0));
     calendarTools.add(weekNavigation, BorderLayout.WEST);
     calendarTools.add(refresh, BorderLayout.EAST);
     weekTools.add(calendarTools, BorderLayout.WEST);
     JPanel recordActions = Theme.row(
-        Theme.button("소리 일기장", () -> app.showJournal(records)),
+        Theme.button("소리 일기장", () -> app.showJournal(this.records)),
         Theme.primary("내 오늘 기록", () -> {
-          Phrase own = EnsembleData.find(records, app.service.user(), app.service.today());
+          Phrase own = EnsembleData.find(this.records, app.service.user(), app.service.today());
           app.edit(own, app.service.today());
         }));
     recordActions.setName("shared-record-actions");
@@ -185,7 +189,7 @@ public final class SharedWeekPanel extends JPanel {
         BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE),
         BorderFactory.createEmptyBorder(9, 0, 0, 0)));
     footer.add(new Transport(app, "이번 주 전체 듣기", this::playWholeWeek));
-    JButton mixer = Theme.button("함께 듣기", () -> app.showEnsemble(records, selectedDate));
+    JButton mixer = Theme.button("함께 듣기", () -> app.showEnsemble(this.records, selectedDate));
     mixer.setToolTipText("합주 화면에서 참여자별 음량과 음소거 조절");
     JPanel mixerTools = Theme.row(Theme.muted("파트별 음량"), mixer);
     footer.add(mixerTools, BorderLayout.EAST);
@@ -214,9 +218,17 @@ public final class SharedWeekPanel extends JPanel {
                       ? pos % Model.BAR
                       : -1);
             });
+    if(app.service.remote()) {
+      syncTimer=new javax.swing.Timer(SYNC_INTERVAL_MS,e->syncNow());
+    }
   }
 
   private void selection() {
+    selection(false);
+  }
+
+  private void selection(boolean preserveSound) {
+    if(updating)return;
     int row = table.getSelectedRow(), col = table.getSelectedColumn();
     if (row < 0 || row >= members.size() || inspector == null) return;
     selectedMember = members.get(row);
@@ -235,12 +247,83 @@ public final class SharedWeekPanel extends JPanel {
                 + (selectedPhrase == null
                     ? " · 쉼"
                     : " · " + ArtAssets.instrumentName(selectedPhrase.instrument())));
-    inspector.setRecord(
-        future ? null : selectedPhrase,
-        selectedDate,
-        selectedMember,
-        song.bpm(),
-        song.instrument());
+    if(preserveSound)inspector.refreshRecord(future?null:selectedPhrase,selectedDate,selectedMember,song.bpm(),song.instrument());
+    else inspector.setRecord(future?null:selectedPhrase,selectedDate,selectedMember,song.bpm(),song.instrument());
+  }
+
+  private void updateHeading() {
+    songTitle.setText(song.name());
+    songSubtitle.setText("함께하는 곡 · "+week+" — "+week.plusDays(6)+" · 공통 "+song.bpm()
+        +" BPM · "+(app.service.remote()?"원격 공동 기록":"로컬 모의"));
+  }
+
+  /** One nonblocking request at a time; no glass pane, navigation, focus change or playback reset. */
+  void syncNow() {
+    if(!syncActive||!app.canSyncSharedWeek(this)||syncWorker!=null)return;
+    final int generation=syncGeneration;
+    final String user=app.service.user(),songId=song.id();
+    syncWorker=new SwingWorker<>() {
+      protected MusicService.SharedWeekSnapshot doInBackground() throws Exception {
+        return app.service.sharedWeek(songId,week);
+      }
+      protected void done() {
+        if(syncWorker!=this)return;
+        syncWorker=null;
+        if(isCancelled()||!syncActive||generation!=syncGeneration||!Objects.equals(user,app.service.user())
+            ||!app.canSyncSharedWeek(SharedWeekPanel.this))return;
+        try {
+          applySnapshot(get());syncFailures=0;syncTimer.setDelay(SYNC_INTERVAL_MS);
+          syncStatus.setText("자동 갱신");syncStatus.setToolTipText("연결됨 · 참여자 "+members.size()+"명 · 약 2초마다 자동 확인");
+        } catch(Exception error) {
+          Throwable cause=error.getCause()==null?error:error.getCause();
+          boolean expired=cause instanceof RemoteRepository.RemoteException remote&&(remote.status==401||remote.status==403);
+          syncStatus.setText(expired?"연결 확인 필요":"재연결 중");
+          syncStatus.setToolTipText(expired?"로그인 또는 참여 권한을 확인해 주세요. 새로고침으로 다시 연결할 수 있어요."
+              :"저장된 화면은 유지됩니다. 서버 연결을 자동으로 다시 확인하고 있어요.");
+          if(expired)syncTimer.stop();
+          else syncTimer.setDelay(Math.min(30000,SYNC_INTERVAL_MS*(1<<Math.min(++syncFailures,4))));
+        }
+      }
+    };
+    syncWorker.execute();
+  }
+
+  private void applySnapshot(MusicService.SharedWeekSnapshot snapshot) {
+    if(!song.id().equals(snapshot.song().id()))return;
+    List<Phrase> nextRecords=java.util.stream.Stream.concat(
+        records.stream().filter(p->p.date().isBefore(week)||p.date().isAfter(week.plusDays(6))),
+        snapshot.records().stream()).sorted(java.util.Comparator.comparing(Phrase::date).thenComparing(Phrase::author)).toList();
+    LocalDate today=app.service.today();
+    boolean dayChanged=!today.equals(displayedToday);
+    if(!song.equals(snapshot.song())||!members.equals(snapshot.members())||!records.equals(nextRecords)||dayChanged) {
+      String selectedUser=selectedMember==null?app.service.user():selectedMember.id();
+      int column=Math.max(0,table.getSelectedColumn());
+      EnsembleData.Member previousMember=selectedMember;
+      Phrase previousPhrase=selectedPhrase;
+      Song previousSong=song;
+      song=snapshot.song();members=snapshot.members();records=nextRecords;displayedToday=today;
+      int selectedRow=0;
+      for(int i=0;i<members.size();i++)if(members.get(i).id().equals(app.service.user()))selectedRow=i;
+      for(int i=0;i<members.size();i++)if(members.get(i).id().equals(selectedUser))selectedRow=i;
+      updating=true;
+      try {
+        if(table.isEditing())table.getCellEditor().cancelCellEditing();
+        ((AbstractTableModel)table.getModel()).fireTableDataChanged();
+        if(!members.isEmpty()) {
+          // Selection intervals preserve the viewport instead of scrolling to a reordered row.
+          table.setRowSelectionInterval(selectedRow,selectedRow);
+          table.setColumnSelectionInterval(column,column);
+        }
+      } finally {updating=false;}
+      boolean selectionChanged=!members.isEmpty()&&(!Objects.equals(previousMember,members.get(selectedRow))
+          ||!Objects.equals(previousPhrase,EnsembleData.find(records,members.get(selectedRow).id(),selectedDate))
+          ||previousSong.bpm()!=song.bpm()||previousSong.instrument()!=song.instrument()||dayChanged);
+      if(selectionChanged)selection(true);
+      updateHeading();
+      for(int i=0;i<7;i++)dayBar.buttons.get(i).setEnabled(!week.plusDays(i).isAfter(today));
+      table.repaint();
+    }
+    app.sharedWeekUpdated(this,song,members);
   }
 
   public void selectRecord(String user, LocalDate date) {
@@ -334,10 +417,15 @@ public final class SharedWeekPanel extends JPanel {
   public void addNotify() {
     super.addNotify();
     if (timer != null) timer.start();
+    syncActive=true;
+    if(syncTimer!=null){syncTimer.setInitialDelay(SYNC_INTERVAL_MS);syncTimer.start();}
   }
 
   @Override
   public void removeNotify() {
+    syncActive=false;syncGeneration++;
+    if(syncTimer!=null)syncTimer.stop();
+    if(syncWorker!=null){syncWorker.cancel(true);syncWorker=null;}
     if (timer != null) timer.stop();
     super.removeNotify();
   }

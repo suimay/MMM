@@ -31,7 +31,7 @@ public final class CloudflareSmokeTest {
       BufferedReader input=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));
       String id=input.readLine(),password=input.readLine(),code=input.readLine(),song=input.readLine();
       MusicService guest=service(args[1]);signup(guest,id,password);
-      guest.join(code);
+      require(guest.join(code).id().equals(song),"Invitation must return the exact room");
       require(guest.phrases(song).size()==1,"Guest must read the owner's record");
       guest.save(phrase(guest,song,0,33,40));
       require(guest.participants(song).size()==2,"Both members must be visible");
