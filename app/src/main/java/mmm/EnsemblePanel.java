@@ -46,7 +46,7 @@ public final class EnsemblePanel extends JPanel {
     setBorder(BorderFactory.createEmptyBorder(24, 30, 20, 30));
     JPanel title = Theme.column();
     title.add(Theme.label("함께, 같은 박자로", 26));
-    title.add(Theme.muted(song.name() + " · " + song.bpm() + " BPM · 참여자별 악기와 소리를 비교하세요 · " + (app.service.remote() ? "원격 공동 기록" : "로컬 모의")));
+    title.add(Theme.muted(song.name() + " · " + song.bpm() + " BPM · 참여자별 악기와 소리를 비교하세요"));
     for (int d = 0; d < 7; d++) {
       LocalDate day = week.plusDays(d);
       if (!day.isAfter(app.service.today())) dates.addItem(day);
