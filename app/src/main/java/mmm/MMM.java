@@ -909,6 +909,25 @@ public final class MMM extends JFrame {
     show("S14", new JournalPanel(this, current, records, currentMembers, week, this::week));
   }
 
+  /** Opens the editor for one of my past days (today and future are excluded). */
+  void editPastDay(List<Phrase> records) {
+    LocalDate today = service.today();
+    List<LocalDate> days = new ArrayList<>();
+    for (int back = 1; back <= 14; back++) days.add(today.minusDays(back));
+    String[] names = {"월", "화", "수", "목", "금", "토", "일"};
+    JComboBox<String> pick = new JComboBox<>(days.stream()
+        .map(d -> d.getMonthValue() + "월 " + d.getDayOfMonth() + "일 (" + names[d.getDayOfWeek().getValue() - 1] + ")"
+            + (find(records, service.user(), d) != null ? " · 기록 있음" : ""))
+        .toArray(String[]::new));
+    JPanel p = Theme.column();
+    p.add(new JLabel("기록할 지난 날을 고르세요. 최근 2주까지 고를 수 있어요."));
+    p.add(pick);
+    if (JOptionPane.showConfirmDialog(this, p, "D04 · 지난 날 기록", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION)
+      return;
+    LocalDate day = days.get(pick.getSelectedIndex());
+    work(() -> service.phrases(current.id()), all -> edit(find(all, service.user(), day), day));
+  }
+
   void showScore() {
     score();
   }
@@ -934,8 +953,8 @@ public final class MMM extends JFrame {
   }
 
   void edit(Phrase value, LocalDate date) {
-    if (!date.equals(service.today()) || (value != null && !value.author().equals(service.user()))) {
-      error(new IllegalArgumentException("본인의 오늘 기록만 편집할 수 있습니다."));
+    if (date.isAfter(service.today()) || (value != null && !value.author().equals(service.user()))) {
+      error(new IllegalArgumentException("본인의 오늘 또는 지난 날 기록만 편집할 수 있습니다."));
       return;
     }
     Phrase draft =
@@ -1295,19 +1314,24 @@ public final class MMM extends JFrame {
   }
 
   private void score() {
+    score(service.user());
+  }
+
+  /** Score of one person's week; in a 함께 곡 any member's part can be shown and the whole band exported. */
+  private void score(String author) {
     work(
         () -> service.phrases(current.id()),
         records -> {
           List<Phrase> bars = new ArrayList<>();
           for (int d = 0; d < 7; d++) {
             LocalDate day = week.plusDays(d);
-            Phrase f = find(records, service.user(), day);
+            Phrase f = find(records, author, day);
             bars.add(
                 f != null
                     ? f
                     : new Phrase(
                         current.id(),
-                        service.user(),
+                        author,
                         day,
                         0,
                         current.bpm(),
@@ -1315,44 +1339,79 @@ public final class MMM extends JFrame {
                         "쉼 한 마디",
                         List.of()));
           }
-          ScorePanel sheet = new ScorePanel(current.name(), bars);
-          JPanel p = Theme.page("S11", "악보·출력", "내 주간 기록 · 시간 비례 오선보 · 주황선과 숫자는 실제 음 길이, 빈 시간은 쉼");
+          String who = memberName(author);
+          String title = current.shared() ? current.name() + " · " + who : current.name();
+          ScorePanel sheet = new ScorePanel(title, bars);
+          JPanel p = Theme.page("S11", "악보·출력",
+              (current.shared() ? who + "의 주간 파트" : "내 주간 기록")
+                  + " · 시간 비례 오선보 · 선과 숫자는 실제 음 길이, 빈 시간은 쉼");
           p.add(new JScrollPane(sheet));
           JComboBox<String> zoom = new JComboBox<>(new String[] {"75%", "100%", "125%", "150%"});
           zoom.setSelectedIndex(1);
           zoom.addActionListener(
               e -> sheet.zoom(new double[] {.75, 1, 1.25, 1.5}[zoom.getSelectedIndex()]));
-          p.add(
-              Theme.row(
-                  new JLabel("확대"),
-                  zoom,
-                  Theme.button(
-                      "인쇄 / PDF",
-                      () -> {
-                        PrinterJob printer = PrinterJob.getPrinterJob();
-                        printer.setJobName("MMM - " + current.name());
-                        printer.setPrintable(new ScorePanel(current.name(), bars));
-                        if (printer.printDialog())
-                          work(
-                              () -> {
-                                printer.print();
-                                return null;
-                              },
-                              v -> {});
-                      }),
-                  Theme.button(
-                      "MIDI 내보내기",
-                      () -> exportMidi(weekParts(records), 7 * Model.BAR, current.bpm())),
-                  Theme.button("주간으로", this::week)),
-              BorderLayout.SOUTH);
+          JPanel controls = Theme.row();
+          if (current.shared() && !currentMembers.isEmpty()) {
+            JComboBox<String> part =
+                new JComboBox<>(currentMembers.stream().map(m -> memberName(m.id())).toArray(String[]::new));
+            for (int k = 0; k < currentMembers.size(); k++)
+              if (currentMembers.get(k).id().equals(author)) part.setSelectedIndex(k);
+            part.setName("score-part");
+            part.addActionListener(e -> score(currentMembers.get(part.getSelectedIndex()).id()));
+            controls.add(new JLabel("파트"));
+            controls.add(part);
+          }
+          controls.add(new JLabel("확대"));
+          controls.add(zoom);
+          controls.add(
+              Theme.button(
+                  "인쇄 / PDF",
+                  () -> {
+                    PrinterJob printer = PrinterJob.getPrinterJob();
+                    printer.setJobName("MMM - " + title);
+                    printer.setPrintable(new ScorePanel(title, bars));
+                    if (printer.printDialog())
+                      work(
+                          () -> {
+                            printer.print();
+                            return null;
+                          },
+                          v -> {});
+                  }));
+          controls.add(
+              Theme.button(
+                  current.shared() ? "이 파트 MIDI" : "MIDI 내보내기",
+                  () -> exportMidi(weekParts(records, author), 7 * Model.BAR, current.bpm())));
+          if (current.shared())
+            controls.add(
+                Theme.button(
+                    "전체 합주 MIDI",
+                    () -> {
+                      List<MidiEngine.Part> all = new ArrayList<>();
+                      for (EnsembleData.Member m : currentMembers) all.addAll(weekParts(records, m.id()));
+                      exportMidi(all, 7 * Model.BAR, current.bpm());
+                    }));
+          controls.add(Theme.button("주간으로", this::week));
+          p.add(controls, BorderLayout.SOUTH);
           show("S11", p);
         });
   }
 
+  private String memberName(String id) {
+    if (id.equals(service.user())) return "나 (" + id + ")";
+    for (EnsembleData.Member m : currentMembers)
+      if (m.id().equals(id)) return m.nickname() == null || m.nickname().isBlank() ? id : m.nickname();
+    return id;
+  }
+
   private List<MidiEngine.Part> weekParts(List<Phrase> records) {
+    return weekParts(records, service.user());
+  }
+
+  private List<MidiEngine.Part> weekParts(List<Phrase> records, String author) {
     List<MidiEngine.Part> parts = new ArrayList<>();
     for (int d = 0; d < 7; d++) {
-      Phrase f = find(records, service.user(), week.plusDays(d));
+      Phrase f = find(records, author, week.plusDays(d));
       if (f != null) parts.add(new MidiEngine.Part(f, d * Model.BAR, 0, 100));
     }
     return parts;
