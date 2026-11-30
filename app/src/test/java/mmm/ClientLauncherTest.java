@@ -22,6 +22,8 @@ public final class ClientLauncherTest {
           public static void main(String[] args) throws Exception {
             java.nio.file.Files.write(java.nio.file.Path.of(args[0]),
                 java.util.Arrays.asList(args), java.nio.charset.StandardCharsets.UTF_8);
+            java.nio.file.Files.writeString(java.nio.file.Path.of(args[0] + ".cwd"),
+                System.getProperty("user.dir"));
           }
         }
         """);
@@ -68,6 +70,8 @@ public final class ClientLauncherTest {
     assert child.waitFor(30, TimeUnit.SECONDS) : "client child should finish";
     assert child.exitValue() == 0;
     assert Files.readAllLines(report).equals(java.util.Arrays.asList(forwarded)) : "all options must be forwarded exactly";
+    assert Files.readString(Path.of(report + ".cwd")).equals(System.getProperty("user.dir"))
+        : "relative --data paths must keep their original working directory";
     assert java.util.Arrays.equals(runningBytes, Files.readAllBytes(snapshot));
 
     Path checkout = Path.of(System.getProperty("user.dir")).toAbsolutePath();

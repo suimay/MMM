@@ -62,7 +62,7 @@ public final class ClientLauncher {
     Path logs = root.resolve("app/build/client-runtime/logs");
     Files.createDirectories(logs);
     Path log = Files.createTempFile(logs, "client-", ".log");
-    return new ProcessBuilder(command).directory(root.toFile()).redirectErrorStream(true)
+    return new ProcessBuilder(command).redirectErrorStream(true)
         .redirectOutput(log.toFile()).start();
   }
 
