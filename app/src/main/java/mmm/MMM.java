@@ -15,17 +15,20 @@ import mmm.Model.*;
 
 public final class MMM extends JFrame {
   // Grouped by family: keys, guitars and basses, strings, winds, drums, Korean, voice.
-  public static final String[] INSTRUMENT_NAMES = {"피아노", "일렉 피아노", "신스", "마림바", "기타", "일렉 기타", "베이스", "바이올린", "콘트라베이스", "하프", "플루트", "트럼펫", "드럼", "가야금", "보컬 아", "보컬 우", "보컬 뚜", "보컬 두"};
-  public static final int[] PROGRAMS = {0, 4, 81, 12, 24, 27, 33, 40, 43, 46, 73, 56, Model.DRUMS, GayageumSurface.PROGRAM, 52, 53, 54, 55};
+  public static final String[] INSTRUMENT_NAMES = {"피아노", "일렉 피아노", "신스", "마림바", "기타", "일렉 기타", "베이스", "바이올린", "콘트라베이스", "하프", "플루트", "트럼펫", "드럼", "가야금", "보컬"};
+  public static final int[] PROGRAMS = {0, 4, 81, 12, 24, 27, 33, 40, 43, 46, 73, 56, Model.DRUMS, GayageumSurface.PROGRAM, 53};
 
   /** Acoustic (24) and electric (27) guitar share the fretboard surface and chord keys. */
   public static boolean guitarProgram(int program) { return program == 24 || program == 27; }
 
   public static int instrumentProgram(JComboBox<?> combo) {return instrumentProgram(combo,combo.getSelectedIndex());}
+  /** 보컬 is one entry; which sound it sings (아 우 뚜 두 = programs 52-55) rides on the combo. */
   public static int instrumentProgram(JComboBox<?> combo,int index) {
+    if(index>=0 && index<PROGRAMS.length && SoundLibrary.isVoice(PROGRAMS[index])){Object v=combo.getClientProperty("voice");return v instanceof Integer p?p:PROGRAMS[index];}
     return index>=0 && index<PROGRAMS.length?PROGRAMS[index]:(Integer)combo.getClientProperty("legacy-instrument");
   }
   public static void selectInstrument(JComboBox<String> combo,int program) {
+    if(SoundLibrary.isVoice(program)){combo.putClientProperty("voice",program);program=53;}
     for(int i=0;i<PROGRAMS.length;i++)if(PROGRAMS[i]==program){combo.setSelectedIndex(i);return;}
     combo.putClientProperty("legacy-instrument",program);
     if(combo.getItemCount()>PROGRAMS.length)combo.removeItemAt(PROGRAMS.length);
@@ -33,6 +36,7 @@ public final class MMM extends JFrame {
   }
 
   public static int instrumentIndex(int p) {
+    if (SoundLibrary.isVoice(p)) p = 53;
     for (int i = 0; i < PROGRAMS.length; i++) if (PROGRAMS[i] == p) return i;
     return 0;
   }

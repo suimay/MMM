@@ -23,7 +23,12 @@ public final class InstrumentSoundTest {
     send(router,ShortMessage.CONTROL_CHANGE,channel,0,120);send(router,ShortMessage.PROGRAM_CHANGE,channel,0,0);send(router,ShortMessage.NOTE_ON,channel,pitch,100);
   }
   public static void main(String[] args) throws Exception {
-    check(Arrays.equals(MMM.PROGRAMS,new int[]{0,4,81,12,24,27,33,40,43,46,73,56,128,107,52,53,54,55}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Instruments are grouped: keys, guitars and bass, strings, winds, drums, gayageum, voice");
+    check(Arrays.equals(MMM.PROGRAMS,new int[]{0,4,81,12,24,27,33,40,43,46,73,56,128,107,53}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Instruments are grouped: keys, guitars and bass, strings, winds, drums, gayageum, voice");
+    // One 보컬 entry carries its sound: 아 우 뚜 두 stay programs 52-55 in the record
+    JComboBox<String> voiceBox=new JComboBox<>(MMM.INSTRUMENT_NAMES);MMM.selectInstrument(voiceBox,54);
+    check(MMM.instrumentProgram(voiceBox)==54&&voiceBox.getItemCount()==MMM.PROGRAMS.length&&MMM.INSTRUMENT_NAMES[voiceBox.getSelectedIndex()].equals("보컬"),"보컬 뚜 opens as the single 보컬 entry and keeps 뚜");
+    VoiceSurface singer=new VoiceSurface(x->{},x->{},p->{});singer.setSize(1000,400);
+    check(singer.keyDown(java.awt.event.KeyEvent.VK_3)&&singer.program()==54&&singer.keyDown('A')&&singer.shownPitch()==60,"Voice: key 3 picks 뚜, A sings C4");
     // Voice: sung 아 우 뚜 두 samples are loaded over programs 52-55
     javax.sound.midi.Soundbank sung=SoundLibrary.voice();
     check(sung!=null&&sung.getInstruments().length==4&&java.util.Arrays.stream(sung.getInstruments()).allMatch(i->SoundLibrary.isVoice(i.getPatch().getProgram())&&i.getPatch().getBank()==0),"Voice soundfont holds 아 우 뚜 두 on programs 52-55");
