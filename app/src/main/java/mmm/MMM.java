@@ -50,6 +50,7 @@ public final class MMM extends JFrame {
   private javax.swing.Timer viewerTimer;
   private final JLabel breadcrumb = Theme.muted("하루 한 마디");
   private final JLabel logo = Theme.label("mmm", 25);
+  private final JPanel nav = new JPanel(new BorderLayout());
   private final JButton previous = Theme.button("‹ 뒤로가기", this::goBack);
   private record ViewedRecord(LocalDate day, String author) {}
   private record Location(
@@ -74,7 +75,6 @@ public final class MMM extends JFrame {
     setSize(1280, 880);
     setLocationRelativeTo(null);
     JPanel shell = new JPanel(new BorderLayout());
-    JPanel nav = new JPanel(new BorderLayout());
     nav.setBorder(
         new CompoundBorder(new MatteBorder(0, 0, 1, 0, Theme.LINE), new EmptyBorder(8, 20, 8, 20)));
     JPanel identity =
@@ -424,6 +424,7 @@ public final class MMM extends JFrame {
     }
     Theme.prepare(panel);
     screen = id;
+    nav.setVisible(!id.equals("S01"));
     breadcrumb.setText(
         switch (id) {
           case "S04" -> "곡 보관함";
@@ -574,20 +575,11 @@ public final class MMM extends JFrame {
     ProloguePanel next =
         new ProloguePanel(
             this,
-            this::library,
-            service.demo
-                ? () ->
-                    work(
-                        () -> {
-                          service.login("demo", "demo1234".toCharArray());
-                          return service.repository.settings("demo");
-                        },
-                        value -> {
-                          settings = value;
-                          midi.volume(value.volume());
-                          library();
-                        })
-                : () -> login(""),
+            () -> guard(() -> {
+              if (service.user() == null) login(service.demo ? "demo" : "");
+              else createDialog();
+            }),
+            () -> guard(this::library),
             this::help);
     show("S01", next);
   }
