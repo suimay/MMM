@@ -488,10 +488,13 @@ class RemoteIntegrationTest {
     assertEquals(403,call("POST","/songs/"+shared+"/invites",null,member).status());
     SaveBody body=SaveBody.from(draft(shared,"owner",0,""),UUID.randomUUID(),0);
     assertEquals(400,rawCall("PUT",recordPath(shared),write(body).replace("\"memo\":", "\"authorId\":\"owner\",\"memo\":"),member).status());
-    assertEquals(403,call("PUT","/songs/"+shared+"/records/"+DAY.minusDays(1)+"/me",body,owner).status());
     assertEquals(403,call("PUT","/songs/"+shared+"/records/"+DAY.plusDays(1)+"/me",body,owner).status());
     assertEquals(403,call("PUT",recordPath(shared),body,outsider).status());
     assertEquals(0,db.queryForObject("SELECT count(*) FROM bar_records",Integer.class));
+    // A past day may be filled in later (지난 날 기록); only future days are refused.
+    SaveBody yesterday=SaveBody.from(draft(shared,"owner",0,""),UUID.randomUUID(),0);
+    assertEquals(200,call("PUT","/songs/"+shared+"/records/"+DAY.minusDays(1)+"/me",yesterday,owner).status());
+    assertEquals(1,db.queryForObject("SELECT count(*) FROM bar_records WHERE record_date=?",Integer.class,DAY.minusDays(1)));
   }
 
   @Test void percussionInstrumentIsSavedSharedAndExportedOnDrumChannel() throws Exception {
