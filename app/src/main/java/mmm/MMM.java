@@ -748,6 +748,60 @@ public final class MMM extends JFrame {
     show("S03", p);
   }
 
+  private java.nio.file.Path guideFile() { return dataPath.resolve("guide-seen-" + service.user()); }
+
+  private boolean guideSeen() {
+    return service.user() == null || java.nio.file.Files.exists(guideFile());
+  }
+
+  /** Three steps for a first visit, shown in the library until the user closes it. */
+  private JComponent firstRunGuide(JPanel holder) {
+    JPanel guide = new JPanel(new BorderLayout(16, 0)) {
+      @Override protected void paintComponent(Graphics g) {
+        Theme.accentSurface((Graphics2D) g, 0, 0, getWidth(), getHeight(), 18, false);
+      }
+    };
+    guide.setOpaque(false);
+    guide.setName("first-run-guide");
+    guide.setBorder(new EmptyBorder(14, 20, 14, 16));
+    JPanel steps = new JPanel(new GridLayout(1, 3, 18, 0));
+    steps.setOpaque(false);
+    String[][] text = {
+      {"① 곡 만들기", "오른쪽 위 ‘새 곡 만들기’ · 친구와 하려면 ‘함께 곡’"},
+      {"② 오늘 한 마디 연주", "건반은 A–K, 기타는 숫자 1–0으로 코드"},
+      {"③ 하루 저장", "저장하면 주간 표에 쌓이고, 일주일이 한 곡이 돼요"}
+    };
+    for (String[] t : text) {
+      JPanel step = Theme.column();
+      step.setOpaque(false);
+      JLabel head = Theme.label(t[0], 15);
+      head.setForeground(Theme.ACCENT_INK);
+      JLabel body = new JLabel(t[1]);
+      body.setForeground(Theme.ACCENT_INK);
+      step.add(head);
+      step.add(body);
+      steps.add(step);
+    }
+    guide.add(Theme.label("처음 오셨나요?", 17), BorderLayout.WEST);
+    guide.add(steps);
+    guide.add(
+        Theme.row(
+            Theme.button("1분 도움말", this::help),
+            Theme.button("알겠어요", () -> {
+              try {
+                java.nio.file.Files.createDirectories(dataPath);
+                java.nio.file.Files.writeString(guideFile(), "seen");
+              } catch (java.io.IOException ignored) {
+                // still hide it for now
+              }
+              holder.remove(guide);
+              holder.revalidate();
+              holder.repaint();
+            })),
+        BorderLayout.EAST);
+    return guide;
+  }
+
   private void library() {
     if (service.user() == null) {
       login(service.demo ? "demo" : "");
@@ -775,6 +829,7 @@ public final class MMM extends JFrame {
           JPanel libraryTop = new JPanel(new BorderLayout());
           libraryTop.setBorder(new EmptyBorder(0, 0, 8, 0));
           libraryTop.add(libraryActions, BorderLayout.EAST);
+          if (!guideSeen()) libraryTop.add(firstRunGuide(libraryTop), BorderLayout.SOUTH);
           p.add(libraryTop, BorderLayout.NORTH);
           p.add(tabs);
           show("S04", p);
