@@ -25,6 +25,6 @@ if [ -d resources ]; then cp -R resources/. build/classes/; fi
 find src/test/java -name '*.java' > build/test-sources.txt
 if [ -s build/test-sources.txt ]; then
   "$MMM_JDK/bin/javac" --release 21 -encoding UTF-8 -cp build/classes -d build/test-classes @build/test-sources.txt
-  "$MMM_JDK/bin/java" -ea -Djava.awt.headless=true -cp build/classes:build/test-classes mmm.ClientRegressionChecks
+  "$MMM_JDK/bin/java" -ea --add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED -Djava.awt.headless=true -cp build/classes:build/test-classes mmm.ClientRegressionChecks
 fi
 printf 'Built %s/build/MMM.jar\n' "$PWD"

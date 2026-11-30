@@ -17,5 +17,6 @@ public final class ClientRegressionChecks {
     EmotionCatalogTest.main(args);
     LogoPlaygroundTest.main(args);
     ClientLauncherTest.main(args);
+    MidiOutputTest.main(args);
   }
 }

@@ -1485,7 +1485,7 @@ public final class MMM extends JFrame {
 
   public static void main(String[] args) throws Exception {
     try {
-      if (ClientLauncher.relaunchSource(args)) return;
+      if (ClientLauncher.relaunchIfNeeded(args)) return;
     } catch (Exception error) {
       ClientLauncher.report(error);
       return;

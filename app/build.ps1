@@ -22,6 +22,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $jdkBin 'jar.exe'))) {
 }
 if (-not (Test-Path -LiteralPath (Join-Path $jdkBin 'jar.exe'))) { throw 'A full JDK 21 or newer is required. Set JAVA_HOME.' }
 function Invoke-Jdk([string]$Tool, [string[]]$ToolArgs) {
+    if ($Tool -eq 'java') { $ToolArgs = @('--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED') + $ToolArgs }
     & (Join-Path $jdkBin ($Tool + '.exe')) @ToolArgs
     if ($LASTEXITCODE -ne 0) { throw "$Tool failed (exit $LASTEXITCODE)." }
 }
