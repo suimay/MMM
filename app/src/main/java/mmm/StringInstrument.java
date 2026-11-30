@@ -53,6 +53,8 @@ public final class StringInstrument extends PlayableSurface {
   /** A string position: fret 0–12 on a string row (0 = highest string); row -1 means the chord button row. */
   record Position(int column,int row) {}
   private final boolean bass;
+  private boolean electric;
+  private JLabel titleLabel,keysLabel;
   private int octave;
   private final JLabel range=Theme.muted("");
   private final JButton lower,higher;
@@ -61,10 +63,10 @@ public final class StringInstrument extends PlayableSurface {
     super(press,release);this.bass=bass;setLayout(new BorderLayout());
     getAccessibleContext().setAccessibleName(bass?"베이스 4줄 연주":"기타 6줄 연주");
     JPanel bar=new JPanel(new BorderLayout());bar.setOpaque(false);bar.setBorder(BorderFactory.createEmptyBorder(8,14,6,14));
-    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);title.setForeground(text());bar.add(title,BorderLayout.WEST);
+    JLabel title=Theme.label(bass?"FINGER BASS  ·  베이스":"ACOUSTIC  ·  기타",15);titleLabel=title;title.setForeground(text());bar.add(title,BorderLayout.WEST);
     lower=Theme.secondary("‹",()->shiftOctave(-1));higher=Theme.secondary("›",()->shiftOctave(1));
     lower.setFocusable(false);higher.setFocusable(false);lower.setToolTipText("한 옥타브 낮게");higher.setToolTipText("한 옥타브 높게");
-    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · 숫자 + - 마이너 · 숫자 + = 7th · 둘 다 m7");keys.setForeground(quiet());
+    JLabel keys=Theme.muted("글자 = 한 음 · 1–0 = 코드 · 숫자 + - 마이너 · 숫자 + = 7th · 둘 다 m7");keys.setForeground(quiet());keysLabel=keys;
     range.setForeground(quiet());
     JPanel controls=Theme.row(keys,lower,range,higher);controls.setOpaque(false);bar.add(controls,BorderLayout.EAST);add(bar,BorderLayout.NORTH);
     getInputMap().put(KeyStroke.getKeyStroke("LEFT"),"lower");getActionMap().put("lower",new AbstractAction(){public void actionPerformed(java.awt.event.ActionEvent e){shiftOctave(-1);}});
@@ -72,6 +74,16 @@ public final class StringInstrument extends PlayableSurface {
     updateRange();
   }
   public boolean bass(){return bass;}
+  /** Electric guitar: same strings, tuning and chord shapes, drawn as a red solid body with pickups. */
+  public void setElectric(boolean value){
+    if(bass||electric==value)return;
+    electric=value;
+    titleLabel.setText(value?"ELECTRIC  ·  일렉 기타":"ACOUSTIC  ·  기타");
+    titleLabel.setForeground(text());
+    keysLabel.setForeground(quiet());range.setForeground(quiet());
+    repaint();
+  }
+  public boolean electric(){return electric;}
   public void shiftOctave(int direction) {
     int next=Math.max(bass?-24:-36,Math.min(bass?72:48,octave+12*Integer.signum(direction)));
     if(next!=octave){releaseAll();octave=next;updateRange();repaint();}requestFocusInWindow();
@@ -237,22 +249,23 @@ public final class StringInstrument extends PlayableSurface {
   }
 
   // ---- drawing --------------------------------------------------------------------------------
+  private static final Color ELECTRIC_LIGHT=new Color(196,56,46), ELECTRIC_DARK=new Color(122,26,24);
   private static final Color GUITAR_LIGHT=new Color(234,168,86), GUITAR_DARK=new Color(214,140,58),
       GUITAR_LINE=new Color(110,62,20), HOLE=new Color(38,28,20), BRIDGE=new Color(43,32,24),
       ROSEWOOD=new Color(58,36,24), ROSEWOOD_DARK=new Color(36,22,14), FRET=new Color(214,210,200),
       NUT=new Color(240,234,218), GUITAR_STRING=new Color(250,222,140), BASS_LIGHT=new Color(52,53,57),
       BASS_DARK=new Color(24,25,27), BASS_STRING=new Color(214,214,210), PICKUP=new Color(12,12,13),
       DOT=new Color(244,206,96);
-  private Color text(){return bass?new Color(238,236,232):Theme.INK;}
-  private Color quiet(){return bass?new Color(190,190,188):GUITAR_LINE;}
+  private Color text(){return bass||electric?new Color(238,236,232):Theme.INK;}
+  private Color quiet(){return bass?new Color(190,190,188):electric?new Color(250,226,220):GUITAR_LINE;}
 
   private void body(Graphics2D g,int w,int h,int top,int bottom) {
     Shape card=new RoundRectangle2D.Double(3,2,w-8,h-9,22,22);
     for(int i=4;i>=1;i--){g.setColor(new Color(35,36,38,5+(4-i)*2));g.fill(new RoundRectangle2D.Double(3+1-i/2.0,2+i,w-8+i/2.0,h-9,22,22));}
-    g.setPaint(new GradientPaint(0,0,bass?BASS_LIGHT:GUITAR_LIGHT,0,h,bass?BASS_DARK:GUITAR_DARK));g.fill(card);
+    g.setPaint(new GradientPaint(0,0,bass?BASS_LIGHT:electric?ELECTRIC_LIGHT:GUITAR_LIGHT,0,h,bass?BASS_DARK:electric?ELECTRIC_DARK:GUITAR_DARK));g.fill(card);
     Shape old=g.getClip();g.clip(card);
     int mid=(top+bottom)/2,span=bottom-top,neck=neckEnd(),bodyMid=(neck+w-58)/2;
-    if(!bass) {
+    if(!bass && !electric) {
       g.setStroke(new BasicStroke(1f));
       for(int y=8;y<h;y+=7){g.setColor(new Color(255,236,200,y%21==1?22:12));g.drawLine(0,y,w,y+3);}
       int r=Math.max(18,Math.min(span/2-6,(w-58-neck)/2-10));
@@ -262,7 +275,7 @@ public final class StringInstrument extends PlayableSurface {
       g.setPaint(new RadialGradientPaint(new Point2D.Double(bodyMid,mid),r,new float[]{0f,1f},new Color[]{new Color(14,10,8),HOLE}));
       g.fill(new Ellipse2D.Double(bodyMid-r,mid-r,2*r,2*r));
     } else {
-      for(double at:new double[]{.38,.68}) {
+      for(double at:electric?new double[]{.28,.5,.72}:new double[]{.38,.68}) {
         int px=(int)(neck+(w-58-neck)*at),pw=26,ph=span+6;
         g.setColor(new Color(0,0,0,90));g.fillRoundRect(px-pw/2+2,mid-ph/2+3,pw,ph,12,12);
         g.setColor(PICKUP);g.fillRoundRect(px-pw/2,mid-ph/2,pw,ph,12,12);
