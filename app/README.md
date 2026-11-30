@@ -67,6 +67,8 @@ cd MMM/app
 
 ## 로컬 앱 실행
 
+현재 Windows 공유 서버에 맥으로 참여하려면 **`MMM-client-macOS.zip`**을 풀고 **`connect.command`**를 실행합니다. 기존 Java와 `.command` 사용 방식은 유지하며, 같은 서버 주소와 계정으로 접속합니다. 최신 main의 로고·음 디자인과 초대·자동 갱신을 포함합니다. [맥 접속용 묶음 안내](docs/MAC-CLIENT.md).
+
 Mac용 `.app`은 `./package-mac.sh`로 별도 생성합니다. 이번 Windows 개발에서는 macOS 패키징을 실행하지 않았습니다. 기존 `dist/MMM.app`이 있다면 이전 버전일 수 있습니다. `demo.command`는 **2026-11-01 기준 시연 모드**로 열립니다.
 
 ```sh
