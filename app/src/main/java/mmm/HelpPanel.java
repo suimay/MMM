@@ -176,7 +176,7 @@ public final class HelpPanel extends JPanel {
     JPanel center = new JPanel(new BorderLayout(0, 12));
     JPanel choices = new JPanel(new WrapLayout(4, 3));
     ButtonGroup group = new ButtonGroup();
-    for (int i = 0; i < MMM.INSTRUMENT_NAMES.length; i++) {
+    for (int i = 0; i < 4; i++) { // the practice area has the four playing surfaces
       int selected = i;
       JToggleButton b = new JToggleButton(MMM.INSTRUMENT_NAMES[i], ArtAssets.instrument(MMM.PROGRAMS[i], 22));
       b.setSelected(i == 0); group.add(b); choices.add(b);

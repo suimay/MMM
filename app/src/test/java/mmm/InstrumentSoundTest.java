@@ -23,7 +23,9 @@ public final class InstrumentSoundTest {
     send(router,ShortMessage.CONTROL_CHANGE,channel,0,120);send(router,ShortMessage.PROGRAM_CHANGE,channel,0,0);send(router,ShortMessage.NOTE_ON,channel,pitch,100);
   }
   public static void main(String[] args) throws Exception {
-    check(Arrays.equals(MMM.PROGRAMS,new int[]{0,33,24,128}),"Four correct instrument identifiers");
+    check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
+    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{4,48,73,56,81}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
     List<ShortMessage> events=notes(exported);
@@ -47,7 +49,7 @@ public final class InstrumentSoundTest {
     send(router,ShortMessage.NOTE_OFF,1,38,0);
     check(messages.stream().filter(m->m.getCommand()==ShortMessage.NOTE_OFF).count()==1,"Last drummer releases the shared note once");
     JComboBox<String> choices=new JComboBox<>(MMM.INSTRUMENT_NAMES);MMM.selectInstrument(choices,12);
-    check(MMM.instrumentProgram(choices)==12 && choices.getItemCount()==5,"Legacy marimba records preserve their original sound");
+    check(MMM.instrumentProgram(choices)==12 && choices.getItemCount()==MMM.PROGRAMS.length+1,"Legacy marimba records preserve their original sound");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");
     boolean rejected=false;try{phrase(129,38);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"Invalid instrument remains rejected");

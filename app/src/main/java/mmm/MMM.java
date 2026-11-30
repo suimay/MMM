@@ -14,8 +14,9 @@ import javax.swing.event.*;
 import mmm.Model.*;
 
 public final class MMM extends JFrame {
-  public static final String[] INSTRUMENT_NAMES = {"피아노", "베이스", "기타", "드럼"};
-  public static final int[] PROGRAMS = {0, 33, 24, Model.DRUMS};
+  // The first four have their own playing surfaces; the melodic ones after them play on the piano keys.
+  public static final String[] INSTRUMENT_NAMES = {"피아노", "베이스", "기타", "드럼", "일렉 피아노", "스트링", "플루트", "트럼펫", "신스"};
+  public static final int[] PROGRAMS = {0, 33, 24, Model.DRUMS, 4, 48, 73, 56, 81};
 
   public static int instrumentProgram(JComboBox<?> combo) {return instrumentProgram(combo,combo.getSelectedIndex());}
   public static int instrumentProgram(JComboBox<?> combo,int index) {

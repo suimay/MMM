@@ -23,6 +23,11 @@ public final class ArtAssets {
       case 12 -> "마림바";
       case 24 -> "기타";
       case 10 -> "오르골";
+      case 4 -> "일렉 피아노";
+      case 48 -> "스트링";
+      case 73 -> "플루트";
+      case 56 -> "트럼펫";
+      case 81 -> "신스";
       default -> "MIDI 악기 " + (program + 1);
     };
   }
@@ -127,6 +132,65 @@ public final class ArtAssets {
       g.fillOval(73, 34, 25, 16);
       g.drawLine(161, 118, 175, 118);
       g.drawLine(175, 118, 175, 99);
+    } else if (program == 48) {
+      // violin: body, waist, neck, scroll, f-holes and bow
+      g.setColor(new Color(176, 104, 58));
+      g.fillOval(56, 92, 80, 74);
+      g.fillOval(64, 48, 64, 58);
+      g.setColor(Theme.WASH);
+      g.fillOval(48, 92, 20, 26);
+      g.fillOval(124, 92, 20, 26);
+      g.setColor(Theme.INK);
+      g.fillRoundRect(89, 14, 14, 92, 5, 5);
+      g.fillOval(85, 8, 22, 18);
+      g.setStroke(new BasicStroke(4));
+      g.drawArc(72, 100, 14, 34, 90, 180);
+      g.drawArc(106, 100, 14, 34, 270, 180);
+      g.setStroke(new BasicStroke(5));
+      g.drawLine(30, 156, 170, 52);
+    } else if (program == 73) {
+      // flute: long silver tube with keys
+      g.rotate(-.5, 96, 96);
+      g.setColor(new Color(196, 199, 203));
+      g.fillRoundRect(8, 84, 176, 22, 11, 11);
+      g.setColor(Theme.INK);
+      g.drawRoundRect(8, 84, 176, 22, 11, 11);
+      g.fillOval(26, 89, 12, 12);
+      for (int i = 0; i < 6; i++) g.fillOval(78 + i * 15, 88, 11, 13);
+    } else if (program == 56) {
+      // trumpet: bell, tubing and three valves
+      g.setColor(new Color(210, 168, 78));
+      g.fillPolygon(new int[] {120, 182, 182, 120}, new int[] {84, 52, 140, 108}, 4);
+      g.fillRoundRect(22, 84, 104, 22, 10, 10);
+      g.setStroke(new BasicStroke(8));
+      g.drawRoundRect(40, 106, 84, 34, 18, 18);
+      g.setColor(Theme.INK);
+      g.setStroke(new BasicStroke(3));
+      g.drawPolygon(new int[] {120, 182, 182, 120}, new int[] {84, 52, 140, 108}, 4);
+      for (int i = 0; i < 3; i++) g.fillRoundRect(58 + i * 20, 58, 12, 30, 4, 4);
+      g.fillRoundRect(10, 88, 16, 14, 4, 4);
+    } else if (program == 81) {
+      // synth: keyboard with knobs and a screen
+      g.setColor(Theme.INK);
+      g.fillRoundRect(14, 50, 164, 100, 14, 14);
+      g.setColor(Theme.ACCENT);
+      g.fillRoundRect(26, 60, 52, 22, 6, 6);
+      g.setColor(Theme.SURFACE);
+      for (int i = 0; i < 4; i++) g.fillOval(92 + i * 20, 62, 14, 14);
+      for (int i = 0; i < 9; i++) g.fillRoundRect(22 + i * 17, 96, 15, 46, 2, 2);
+      g.setColor(Theme.INK);
+      for (int i : new int[] {0, 1, 3, 4, 5, 7}) g.fillRect(33 + i * 17, 95, 9, 26);
+    } else if (program == 4) {
+      // electric piano: dark keyboard on a stand
+      g.setColor(new Color(150, 64, 52));
+      g.fillRoundRect(16, 56, 160, 66, 12, 12);
+      g.setColor(Theme.SURFACE);
+      for (int i = 0; i < 9; i++) g.fillRoundRect(22 + i * 17, 80, 15, 38, 2, 2);
+      g.setColor(Theme.INK);
+      for (int i : new int[] {0, 1, 3, 4, 5, 7}) g.fillRect(33 + i * 17, 79, 9, 22);
+      g.setStroke(new BasicStroke(6));
+      g.drawLine(50, 124, 36, 176);
+      g.drawLine(142, 124, 156, 176);
     } else {
       g.setColor(Theme.INK);
       g.fillRoundRect(23, 48, 146, 107, 12, 12);
@@ -144,7 +208,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 10,33,Model.DRUMS})
+    for (int p : new int[] {0, 12, 24, 10, 33, Model.DRUMS, 4, 48, 73, 56, 81})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))

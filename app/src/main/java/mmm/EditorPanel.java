@@ -427,7 +427,7 @@ public final class EditorPanel extends JPanel {
     }
     Runnable updateRange=()->{
       if(instrumentProgram()!=33 && instrumentProgram()!=24 && instrumentProgram()!=Model.DRUMS)
-        keyboardRange.setText(piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+        keyboardRange.setText((instrumentProgram()==0?"":ArtAssets.instrumentName(instrumentProgram())+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
       lower.setEnabled(piano.canShift(-1));higher.setEnabled(piano.canShift(1));
     };
     piano.addPropertyChangeListener("pitchRange",event->updateRange.run());updateRange.run();
@@ -697,7 +697,7 @@ public final class EditorPanel extends JPanel {
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
   }
