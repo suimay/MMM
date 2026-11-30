@@ -24,7 +24,7 @@ public final class InstrumentSoundTest {
   }
   public static void main(String[] args) throws Exception {
     check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
-    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,48,73,56,81}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
     for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
@@ -58,6 +58,25 @@ public final class InstrumentSoundTest {
     check((int)at.invoke(marimba,new java.awt.Point((int)c4.getCenterX(),(int)c4.getCenterY()))==marimba.firstPitch()
         && (int)at.invoke(marimba,new java.awt.Point((int)cs4.getCenterX(),(int)cs4.getCenterY()))==marimba.firstPitch()+1,"Marimba bars play the pitch drawn on them (front naturals, back sharps)");
     check(c4.height>c5.height && cs4.y+cs4.height<=c4.y,"Marimba bars get shorter going up and the sharp row sits behind the naturals");
+    // Trumpet (B-flat, written pitch): open C4 G4 C5 E5 G5 C6 · 2: B3 F#4 B4 D#5 F#5 B5 · 1: Bb3 F4 Bb4 D5 F5 Bb5 · 1-2: A3 E4 A4 C#5 A5
+    Map<String,int[]> valves=Map.of("0",new int[]{60,67,72,76,79,84},"2",new int[]{59,66,71,75,78,83},"1",new int[]{58,65,70,74,77,82},"12",new int[]{57,64,69,73,81},
+        "13",new int[]{55,62},"23",new int[]{56,63,68,80},"123",new int[]{54,61});
+    for(Map.Entry<String,int[]> e:valves.entrySet())for(int written:e.getValue())
+      check(e.getKey().equals(InstrumentView.trumpetValves(written-2)),"Trumpet written "+NoteCanvas.noteName(written)+" uses valves "+e.getKey());
+    check(InstrumentView.trumpetValves(51)==null && InstrumentView.trumpetValves(83)==null,"Trumpet chart stays within written F#3–C6");
+    // Flute basic chart
+    var F=InstrumentView.FluteKey.class;
+    check(InstrumentView.fluteFingering(65).equals(EnumSet.of(InstrumentView.FluteKey.THUMB,InstrumentView.FluteKey.L1,InstrumentView.FluteKey.L2,InstrumentView.FluteKey.L3,InstrumentView.FluteKey.R1,InstrumentView.FluteKey.E_FLAT)),"Flute F4: thumb, left 1 2 3, right 1, E-flat key");
+    check(InstrumentView.fluteFingering(73).equals(EnumSet.of(InstrumentView.FluteKey.E_FLAT)),"Flute C#5: E-flat key only");
+    check(!InstrumentView.fluteFingering(62).contains(InstrumentView.FluteKey.E_FLAT) && !InstrumentView.fluteFingering(74).contains(InstrumentView.FluteKey.E_FLAT)
+        && !InstrumentView.fluteFingering(74).contains(InstrumentView.FluteKey.L1),"Flute D4 and D5 lift the E-flat key; D5 lifts left 1");
+    check(InstrumentView.fluteFingering(76).equals(InstrumentView.fluteFingering(64)) && InstrumentView.fluteFingering(86)==null,"Flute E5 repeats E4; chart ends at C#6");
+    // Violin first position
+    check(Arrays.equals(InstrumentView.violinPlace(55),new int[]{0,0}) && Arrays.equals(InstrumentView.violinPlace(64),new int[]{1,2})
+        && Arrays.equals(InstrumentView.violinPlace(73),new int[]{2,4}) && Arrays.equals(InstrumentView.violinPlace(60),new int[]{0,5})
+        && Arrays.equals(InstrumentView.violinPlace(83),new int[]{3,7}) && Arrays.equals(InstrumentView.violinPlace(69),new int[]{2,0}),
+        "Violin: G3 open G, E4 D-string 1, C#5 A-string high 2, C4 G-string 3, B5 E-string 4, A4 open A");
+    check(InstrumentView.violinPlace(54)==null && InstrumentView.violinPlace(84)==null,"Violin first position covers G3–B5");
     check(MMM.guitarProgram(24) && MMM.guitarProgram(27) && !MMM.guitarProgram(33),"Electric guitar plays on the guitar fretboard");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");

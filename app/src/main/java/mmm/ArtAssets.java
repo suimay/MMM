@@ -26,6 +26,7 @@ public final class ArtAssets {
       case 10 -> "오르골";
       case 4 -> "일렉 피아노";
       case 48 -> "스트링";
+      case 40 -> "바이올린";
       case 73 -> "플루트";
       case 56 -> "트럼펫";
       case 81 -> "신스";
@@ -134,7 +135,7 @@ public final class ArtAssets {
       g.fillOval(73, 34, 25, 16);
       g.drawLine(161, 118, 175, 118);
       g.drawLine(175, 118, 175, 99);
-    } else if (program == 48) {
+    } else if (program == 48 || program == 40) {
       // violin: body, waist, neck, scroll, f-holes and bow
       g.setColor(new Color(176, 104, 58));
       g.fillOval(56, 92, 80, 74);
@@ -210,7 +211,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 48, 73, 56, 81})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))
