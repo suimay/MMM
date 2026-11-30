@@ -20,6 +20,10 @@ public final class Piano extends JPanel implements KeyPlayable {
   private boolean marimba;
   public void setMarimba(boolean value){if(marimba!=value){marimba=value;repaint();}}
   public boolean marimba(){return marimba;}
+  /** 0 = acoustic piano, 4 = stage/electric piano (silver case), 81 = synth (black case, light bar). */
+  private int skin;
+  public void setSkin(int program){int next=program==4||program==81?program:0;if(skin!=next){skin=next;repaint();}}
+  public int skin(){return skin;}
 
   public Piano(BooleanSupplier pentatonic, IntConsumer press, IntConsumer release) {
     this.pentatonic = pentatonic;
@@ -114,6 +118,8 @@ public final class Piano extends JPanel implements KeyPlayable {
   public boolean canShift(int direction){return direction<0?firstPitch>0:direction>0 && firstPitch<96;}
   public void shiftOctave(int direction){setFirstPitch(Math.max(0,Math.min(96,firstPitch+Integer.signum(direction)*12)));}
   public void resetRange(){setFirstPitch(48);}
+  /** Starts the visible keys at a C suited to the instrument (e.g. C1 for contrabass). */
+  public void startAt(int pitch){setFirstPitch(Math.max(0,Math.min(96,pitch)));}
   private void setFirstPitch(int value) {
     if(value==firstPitch)return;
     releaseAll();hover=-1;int previous=firstPitch;firstPitch=value;whites=whitePitches(value);
@@ -208,10 +214,19 @@ public final class Piano extends JPanel implements KeyPlayable {
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     if(marimba){paintMarimba(g);g.dispose();return;}
+    if(skin!=0) {
+      // the case around the keys: brushed silver for the stage piano, black with a light bar for the synth
+      g.setPaint(skin==4?new GradientPaint(0,0,new Color(214,216,220),0,getHeight(),new Color(150,154,160))
+          :new GradientPaint(0,0,new Color(52,54,60),0,getHeight(),new Color(18,19,22)));
+      g.fillRoundRect(0,0,getWidth(),getHeight(),12,12);
+      if(skin==81){g.setColor(Theme.ACCENT);g.fillRoundRect(6,2,getWidth()-12,3,3,3);}
+    }
     for(int i=0;i<whites.length;i++) {
       int p=whites[i];Rectangle key=whiteBounds(i);
       if(down(p))Theme.accentSurface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,true);
       else Theme.surface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,false,false);
+      if(skin==4&&!down(p)){g.setColor(new Color(255,250,236,70));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
+      if(skin==81&&!down(p)){g.setColor(new Color(200,214,255,40));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       if(!allowed(p)){g.setColor(new Color(130,130,130,45));g.fillRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       if(hover==p && allowed(p)){g.setColor(Theme.MUTED);g.drawRoundRect(key.x+1,key.y+1,key.width-3,key.height-5,7,7);}
       String shortcut=shortcut(p);
@@ -231,6 +246,18 @@ public final class Piano extends JPanel implements KeyPlayable {
         g.setColor(down(p)?Color.WHITE:new Color(225,222,215));
         centered(g,shortcut,key,key.y+key.height-10,Theme.font(10,false));
       }
+    }
+    if(skin!=0) {
+      // key slip across the top: brushed silver on the stage piano, black with a light bar on the synth
+      int slip=Math.max(8,getHeight()/9);
+      g.setPaint(skin==4?new GradientPaint(0,0,new Color(226,228,232),0,slip,new Color(160,164,170))
+          :new GradientPaint(0,0,new Color(46,48,54),0,slip,new Color(14,15,18)));
+      g.fillRect(0,0,getWidth(),slip);
+      if(skin==81){g.setColor(Theme.ACCENT);g.fillRect(8,slip-3,getWidth()-16,2);}
+      else{g.setColor(new Color(110,114,120));g.drawLine(0,slip-1,getWidth(),slip-1);}
+      g.setColor(skin==4?new Color(60,62,66):new Color(200,204,214));
+      g.setFont(Theme.font(9,true));
+      g.drawString(skin==4?"STAGE PIANO":"SYNTH",10,slip-2);
     }
     if (hasFocus()) {
       g.setColor(Theme.ORANGE);
