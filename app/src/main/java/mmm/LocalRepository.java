@@ -464,6 +464,24 @@ public final class LocalRepository implements Repository {
         });
   }
 
+  @Override
+  public void deleteSong(String id, String actor) throws IOException {
+    transact(
+        true,
+        p -> {
+          String data = p.getProperty("song." + id);
+          if (data == null) throw new IOException("곡이 없습니다.");
+          Song s = song(id, data);
+          if (!s.owner().equals(actor)) throw new IOException("곡을 만든 사람만 삭제할 수 있어요.");
+          p.remove("song." + id);
+          for (String key : new ArrayList<>(p.stringPropertyNames())) {
+            if (key.startsWith("phrase." + id + "/")) p.remove(key);
+            else if (key.startsWith("invite.") && p.getProperty(key).startsWith(id + "|")) p.remove(key);
+          }
+          return null;
+        });
+  }
+
   public String invite(String id, String actor, Instant expires) throws IOException {
     return transact(
         true,

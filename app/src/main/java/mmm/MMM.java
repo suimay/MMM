@@ -1127,6 +1127,35 @@ public final class MMM extends JFrame {
     else score();
   }
 
+  private void deleteSongDialog(Song song) {
+    JPanel p = Theme.column();
+    p.add(new JLabel("‘" + song.name() + "’을(를) 삭제할까요?"));
+    p.add(Theme.muted(song.shared()
+        ? "모든 참여자의 소리 기록과 초대 코드가 함께 지워지고, 되돌릴 수 없어요."
+        : "이 곡의 모든 소리 기록이 지워지고, 되돌릴 수 없어요."));
+    p.add(Theme.muted("확인하려면 아래에 곡 이름을 그대로 입력하세요."));
+    JTextField confirm = new JTextField(24);
+    p.add(confirm);
+    Object[] options = {"취소", "삭제"};
+    int choice = JOptionPane.showOptionDialog(this, p, "D05 · 곡 삭제", JOptionPane.DEFAULT_OPTION,
+        JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+    if (choice != 1) return;
+    if (!confirm.getText().strip().equals(song.name().strip())) {
+      JOptionPane.showMessageDialog(this, "곡 이름이 달라서 삭제하지 않았어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    String id = song.id();
+    work(
+        () -> {
+          service.deleteSong(id);
+          return null;
+        },
+        v -> {
+          current = null;
+          library();
+        });
+  }
+
   private void manageSong() {
     Song expected = current;
     JPanel p =
@@ -1209,8 +1238,14 @@ public final class MMM extends JFrame {
               }
             });
     leave.setEnabled(!owner && current.shared());
-    p.add(
-        Theme.row(save, invite, leave, Theme.button("취소 · 주간으로", this::week)), BorderLayout.SOUTH);
+    JButton delete = Theme.button("곡 삭제", () -> deleteSongDialog(expected));
+    delete.setForeground(new Color(150, 52, 40));
+    delete.setVisible(owner);
+    delete.setToolTipText("이 곡과 모든 기록을 지워요. 되돌릴 수 없어요.");
+    JPanel actions = new JPanel(new BorderLayout());
+    actions.add(Theme.row(save, invite, leave, Theme.button("취소 · 주간으로", this::week)));
+    actions.add(Theme.row(delete), BorderLayout.EAST);
+    p.add(actions, BorderLayout.SOUTH);
     show("S10", p);
   }
 

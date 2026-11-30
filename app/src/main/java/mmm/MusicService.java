@@ -143,6 +143,11 @@ public final class MusicService {
     return repository.updateSong(expected, name, bpm, instrument, user);
   }
 
+  public void deleteSong(String id) throws IOException {
+    access(id);
+    repository.deleteSong(id, user);
+  }
+
   public void leave(String id) throws IOException {
     access(id);
     repository.leave(id, user);

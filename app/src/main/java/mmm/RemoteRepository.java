@@ -147,6 +147,9 @@ public final class RemoteRepository implements Repository {
   @Override public Song updateSong(Song expected,String title,int bpm,int instrument,String user) throws IOException {
     actor(user);return song(request("PATCH","/songs/"+UUID.fromString(expected.id()),new UpdateSong(title,bpm,instrument,expected.version()),true));
   }
+  @Override public void deleteSong(String id,String user) throws IOException {
+    throw new IOException("서버 모드에서는 곡 삭제를 아직 지원하지 않아요. 서버에 삭제 기능이 추가되면 사용할 수 있어요.");
+  }
   @Override public void leave(String id,String user) throws IOException {actor(user);request("DELETE","/songs/"+UUID.fromString(id)+"/members/me",null,true);}
   @Override public String invite(String id,String user,Instant ignored) throws IOException {
     actor(user);return string(object(request("POST","/songs/"+UUID.fromString(id)+"/invites",null,true)),"code");
