@@ -32,11 +32,19 @@ public final class NavigationWeekGuiTest {
     for(int i=0;i<list.getModel().getSize();i++)if(list.getModel().getElementAt(i).id().equals("together"))list.setSelectedIndex(i);
     list.getActionMap().get("open-song").actionPerformed(new java.awt.event.ActionEvent(list,0,"open-song"));
   }
-  private static void back() throws Exception {click("‹ 뒤로가기");}
+  private static void back() throws Exception {
+    AbstractButton back=button(app,"‹ 뒤로가기");
+    if(back.isShowing())back.doClick();
+    else app.getRootPane().getActionMap().get("navigate-back")
+        .actionPerformed(new ActionEvent(app,ActionEvent.ACTION_PERFORMED,"navigate-back"));
+  }
   private static JLabel logo() throws Exception {return (JLabel)get("logo");}
   private static void home() throws Exception {
-    JLabel logo=logo();logo.dispatchEvent(new MouseEvent(logo,MouseEvent.MOUSE_CLICKED,
+    JLabel logo=logo();
+    if(logo.isShowing())logo.dispatchEvent(new MouseEvent(logo,MouseEvent.MOUSE_CLICKED,
         System.currentTimeMillis(),0,logo.getWidth()/2,logo.getHeight()/2,1,false,MouseEvent.BUTTON1));
+    else app.getRootPane().getActionMap().get("navigate-home")
+        .actionPerformed(new ActionEvent(app,ActionEvent.ACTION_PERFORMED,"navigate-home"));
   }
   private static void confirmSave() {
     dialog("저장하고 이동");javax.swing.Timer confirmation=new javax.swing.Timer(25,null);
@@ -49,7 +57,15 @@ public final class NavigationWeekGuiTest {
       root=Files.createTempDirectory("mmm-navigation-week-");Clock clock=Clock.fixed(DAY.atTime(12,0).atZone(ZoneId.of("Asia/Seoul")).toInstant(),ZoneId.of("Asia/Seoul"));
       service=new MusicService(new LocalRepository(root),clock,true);service.seed();service.login("demo","demo1234".toCharArray());song=service.access("together");
       edt(()->{Theme.install();app=new MMM(service,root);});idle();
-      edt(()->{check(button(app,"홈")==null&&logo().isShowing()&&logo().getText().equals("mmm"),"Existing logo remains visible without a separate Home button");check(logo().getFont().equals(Theme.label("mmm",25).getFont())&&logo().getBorder()==null&&!logo().isOpaque(),"Clickable logo retains its original font and label appearance");check(!button(app,"‹ 뒤로가기").isEnabled(),"Back starts disabled without a previous page");call("library",new Class<?>[]{});});idle();
+      edt(()->{check(button(app,"홈")==null&&!logo().isShowing()
+          &&find(app.getContentPane(),ProloguePanel.class).logo.isShowing(),
+          "Entrance shows its interactive logo without a second header logo or Home button");
+        check(logo().getFont().equals(Theme.label("mmm",25).getFont())&&logo().getBorder()==null&&!logo().isOpaque(),
+          "Other screens retain the original header logo font and label appearance");
+        check(!button(app,"‹ 뒤로가기").isEnabled(),"Back starts disabled without a previous page");
+        call("library",new Class<?>[]{});});idle();
+      edt(()->check(logo().isShowing()&&button(app,"‹ 뒤로가기").isShowing(),
+          "The existing header logo and Back control return when leaving the entrance"));
       edt(NavigationWeekGuiTest::openShared);idle();
       edt(()->{
         check(get("screen").equals("S08"),"Shared song opens its week board");SharedWeekPanel board=find(app.getContentPane(),SharedWeekPanel.class);

@@ -144,7 +144,7 @@ public final class GuiFlowTest {
     dialog.paint(graphics);
     graphics.dispose();
     Files.createDirectories(Path.of("build", "evidence"));
-    ImageIO.write(picture, "png", Path.of("build", "evidence", id + "-dialog.png").toFile());
+    ImageIO.write(picture, "png", Path.of("build", "evidence", id + "-dialog.png").toAbsolutePath().toFile());
     ComponentEvidence.record(id, id + "-dialog.png", dialog);
   }
 
@@ -156,7 +156,7 @@ public final class GuiFlowTest {
     app.paint(g);
     g.dispose();
     Files.createDirectories(Path.of("build", "evidence"));
-    ImageIO.write(image, "png", Path.of("build", "evidence", name + ".png").toFile());
+    ImageIO.write(image, "png", Path.of("build", "evidence", name + ".png").toAbsolutePath().toFile());
     ComponentEvidence.record(name.substring(0, 3), name + ".png", app);
   }
 
@@ -173,6 +173,37 @@ public final class GuiFlowTest {
       if (down) l.keyPressed(event);
       else l.keyReleased(event);
     }
+  }
+
+  static void logoMouse(LogoPlayground logo, int kind, int x, int y) {
+    int modifiers = kind == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;
+    logo.dispatchEvent(new MouseEvent(logo, kind, System.currentTimeMillis(), modifiers,
+        x, y, 1, false, kind == MouseEvent.MOUSE_DRAGGED ? MouseEvent.NOBUTTON : MouseEvent.BUTTON1));
+  }
+
+  static void logoClick(LogoPlayground logo, int letter) {
+    app.validate();
+    java.awt.geom.Rectangle2D bounds = logo.letterBounds(letter);
+    int x = (int) bounds.getCenterX(), y = (int) bounds.getCenterY();
+    logoMouse(logo, MouseEvent.MOUSE_PRESSED, x, y);
+    logoMouse(logo, MouseEvent.MOUSE_RELEASED, x, y);
+  }
+
+  static void logoKey(LogoPlayground logo, String key) {
+    Object binding = logo.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key));
+    Action action = binding == null ? null : logo.getActionMap().get(binding);
+    if (action == null) throw new AssertionError("Missing logo key binding " + key);
+    action.actionPerformed(new ActionEvent(logo, ActionEvent.ACTION_PERFORMED, key));
+  }
+
+  @SuppressWarnings("unchecked")
+  static NoteEvent lastLogoPreviewNote() throws Exception {
+    Field field = MidiEngine.class.getDeclaredField("playbackParts");
+    field.setAccessible(true);
+    java.util.List<MidiEngine.Part> parts = (java.util.List<MidiEngine.Part>) field.get(app.midi);
+    check(parts.size() == 1 && parts.get(0).offset() == 0,
+        "Entrance auditions one ephemeral note without a sequence offset");
+    return parts.get(0).phrase().notes().get(0);
   }
 
   public static void main(String[] args) throws Exception {
@@ -206,42 +237,39 @@ public final class GuiFlowTest {
           () -> {
             check(app.isShowing(), "real JFrame visible");
             ProloguePanel prologue = find(app.getContentPane(), ProloguePanel.class);
-            prologue.select(2);
-            prologue.pitch.setValue(72);
-            prologue.duration.setValue(8);
-            check(
-                prologue.parts().get(2).phrase().notes().get(0).pitch() == 72
-                    && prologue.parts().get(2).phrase().notes().get(0).duration() == 960,
-                "logo height and width change actual MIDI pitch and duration");
-            prologue.playSequence();
-            check(app.midi.length() == 1920, "three logo sounds play consecutively");
-            app.stopSound();
-            prologue.playSequence();
-            prologue.pitch.setValue(71);
-            check(!app.midi.playing(), "changing logo shape stops stale audio sequence");
-            prologue.select(0);
-            prologue.duration.setValue(8);
-            prologue.select(2);
-            double cell = Math.min(240, prologue.logo.getWidth() / 3.0),
-                left = (prologue.logo.getWidth() - 3 * cell) / 2;
-            MouseEvent logoClick =
-                new MouseEvent(
-                    prologue.logo,
-                    MouseEvent.MOUSE_PRESSED,
-                    System.currentTimeMillis(),
-                    0,
-                    (int) (left + cell - 20),
-                    prologue.logo.getHeight() - 70,
-                    1,
-                    false,
-                    MouseEvent.BUTTON1);
-            for (MouseListener l : prologue.logo.getMouseListeners()) l.mousePressed(logoClick);
-            check(prologue.pitch.getValue() == 60, "logo hit areas follow centered letter layout");
-            app.stopSound();
-            prologue.select(0);
-            prologue.duration.setValue(4);
-            prologue.select(2);
-            prologue.pitch.setValue(72);
+            LogoPlayground logo = prologue.logo;
+            check(logo.isShowing() && !((JPanel) get("nav")).isShowing(),
+                "Entrance shows the logo canvas without duplicate header navigation");
+            check(find(prologue, JSlider.class) == null,
+                "Entrance controls live on the logo, without pitch or duration sliders");
+            app.midi.loop(true);
+            java.awt.geom.Rectangle2D letter = logo.letterBounds(2);
+            int x = (int) letter.getCenterX(), y = (int) letter.getCenterY();
+            int originalPitch = logo.pitch(2), originalLength = logo.durationTicks(2);
+            logoMouse(logo, MouseEvent.MOUSE_PRESSED, x, y);
+            logoMouse(logo, MouseEvent.MOUSE_DRAGGED, x + 88, y - 60);
+            logoMouse(logo, MouseEvent.MOUSE_RELEASED, x + 88, y - 60);
+            check(get("screen").equals("S01") && logo.pitch(2) > originalPitch
+                    && logo.durationTicks(2) > originalLength,
+                "Dragging the letter up and right tunes pitch and duration without navigating");
+            NoteEvent played = lastLogoPreviewNote();
+            check(played.pitch() == logo.pitch(2) && played.duration() == logo.durationTicks(2)
+                    && app.midi.length() == logo.durationTicks(2),
+                "Stretched logo values reach the actual MIDI note and playback length");
+            check(!app.midi.looping(), "Entrance preview cannot inherit the previous repeat setting");
+            logoKey(logo, "ESCAPE");
+            check(!app.midi.playing() && logo.particleCount() == 0 && app.midi.looping(),
+                "Escape stops the entrance preview, clears particles and restores prior repeat preference");
+            app.midi.loop(false);
+            logoKey(logo, "UP");
+            check(lastLogoPreviewNote().pitch() == logo.pitch(logo.selectedIndex()),
+                "Keyboard pitch adjustment uses the same real MIDI preview");
+            logoMouse(logo, MouseEvent.MOUSE_PRESSED, 40, 70);
+            logoMouse(logo, MouseEvent.MOUSE_RELEASED, 40, 70);
+            check(get("screen").equals("S01") && logo.particleCount() > 0 && app.midi.playing(),
+                "An empty-canvas click plays a note and creates a transient particle without navigating");
+            check(lastLogoPreviewNote().start() == 0,
+                "Canvas sound starts immediately as a preview, not a saved phrase edit");
             capture("S01-start");
             app.setSize(1060, 780);
             app.validate();
@@ -249,8 +277,37 @@ public final class GuiFlowTest {
             app.setSize(1180, 850);
             app.validate();
             check(app.midi.ready(), "real MIDI synthesizer and sequencer opened");
+            logoClick(logo, 2);
+            check(get("screen").equals("S13") && !app.midi.playing() && logo.particleCount() == 0,
+                "The help letter opens the existing guide and synchronously clears entrance sound and particles");
+            app.goBack();
+            LogoPlayground returned = find(app.getContentPane(), ProloguePanel.class).logo;
+            logoClick(returned, 0);
+            check(get("screen").equals("S02") && service.user() == null,
+                "Unsigned play entry uses the existing login screen without creating a session");
+            app.goBack();
+            returned = find(app.getContentPane(), ProloguePanel.class).logo;
+            logoClick(returned, 1);
+            check(get("screen").equals("S02") && service.user() == null,
+                "Unsigned library entry preserves authentication instead of bypassing it");
+            app.goBack();
           });
       service.login("demo", "demo1234".toCharArray());
+      int songsBeforeEntrance = service.songs().size();
+      edt(() -> {
+        ProloguePanel entrance = find(app.getContentPane(), ProloguePanel.class);
+        dialog("취소");
+        logoClick(entrance.logo, 0);
+        check(get("screen").equals("S01") && service.songs().size() == songsBeforeEntrance,
+            "Signed-in play entry opens the existing new-song dialog and cancellation creates no song");
+        logoClick(entrance.logo, 1);
+      });
+      idle();
+      edt(() -> {
+        check(get("screen").equals("S04") && ((JPanel) get("nav")).isShowing(),
+            "Signed-in library entry opens the existing library and restores standard navigation");
+        app.goBack();
+      });
       service.repository.createSong(
           new Song("flow", "핵심 경로 테스트", "demo", false, 90, 0, Set.of("demo")));
       edt(
