@@ -30,6 +30,7 @@ public final class ArtAssets {
       case 46 -> "하프";
       case 43 -> "콘트라베이스";
       case 113 -> "꽹과리";
+      case 107 -> "가야금";
       case 73 -> "플루트";
       case 56 -> "트럼펫";
       case 81 -> "신스";
@@ -162,6 +163,21 @@ public final class ArtAssets {
       g.drawArc(70, 110, 12, 36, 90, 180);
       g.drawArc(110, 110, 12, 36, 270, 180);
       g.drawLine(96, 176, 96, 190);
+    } else if (program == 107) {
+      // gayageum: long body on a slant, strings, a diagonal row of bridges and the cords at the tail
+      g.rotate(-.42, 96, 96);
+      g.setColor(new Color(196, 142, 86));
+      g.fillRoundRect(8, 66, 176, 60, 26, 26);
+      g.setColor(new Color(110, 66, 34));
+      g.fillRoundRect(8, 66, 12, 60, 8, 8);
+      g.setColor(Theme.SURFACE);
+      g.setStroke(new BasicStroke(1.6f));
+      for (int i = 0; i < 6; i++) g.drawLine(20, 74 + i * 9, 176, 74 + i * 9);
+      g.setColor(new Color(244, 230, 200));
+      for (int i = 0; i < 6; i++) g.fillPolygon(new int[] {108 - i * 6, 114 - i * 6, 120 - i * 6}, new int[] {78 + i * 9, 70 + i * 9, 78 + i * 9}, 3);
+      g.setColor(new Color(120, 66, 34));
+      g.setStroke(new BasicStroke(3));
+      for (int i = 0; i < 3; i++) g.drawLine(180, 80 + i * 14, 192, 96 + i * 14);
     } else if (program == 113) {
       // kkwaenggwari: small brass gong on a red cord with a stick
       g.setColor(new Color(176, 40, 36));
@@ -251,7 +267,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 113})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 113, 107})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))

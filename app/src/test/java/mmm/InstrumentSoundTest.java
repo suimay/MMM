@@ -24,7 +24,7 @@ public final class InstrumentSoundTest {
   }
   public static void main(String[] args) throws Exception {
     check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
-    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,113}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,113,107}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
     for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
@@ -108,6 +108,12 @@ public final class InstrumentSoundTest {
     sx.setAccessible(true);st.setAccessible(true);sb.setAccessible(true);
     check(harp.pitchAt(new java.awt.Point((int)(double)sx.invoke(harp,7),(int)(((double)st.invoke(harp,7)+(double)sb.invoke(harp,7))/2)))==60,"Harp: the 8th string from the column is middle C");
     check(harp.keyDown('W') && harp.shownPitch()==61 && InstrumentView.harpPedal(61).equals("C"),"Harp: W plays C#4 with the C pedal");
+    // Gayageum: sanjo tuning G2 C3 D3 G3 A3 C4 D4 E4 G4 A4 C5 D5 on keys 1..0 - =
+    check(java.util.Arrays.equals(GayageumSurface.TUNING,new int[]{43,48,50,55,57,60,62,64,67,69,72,74}),"Gayageum sanjo tuning");
+    GayageumSurface gaya=new GayageumSurface(x->{},x->{});gaya.setSize(1000,420);
+    check(gaya.keyDown('1')&&gaya.shownPitch()==43&&gaya.keyUp('1')&&gaya.keyDown(java.awt.event.KeyEvent.VK_EQUALS)&&gaya.shownPitch()==74,"Gayageum: 1 plays string 1 (G2), = plays string 12 (D5)");
+    java.lang.reflect.Method gy=GayageumSurface.class.getDeclaredMethod("stringY",int.class);gy.setAccessible(true);
+    check(gaya.notesAt(new java.awt.Point(500,(int)(double)gy.invoke(gaya,5)))[0]==60,"Gayageum: clicking string 6 plays C4");
     check(MMM.guitarProgram(24) && MMM.guitarProgram(27) && !MMM.guitarProgram(33),"Electric guitar plays on the guitar fretboard");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");

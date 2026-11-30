@@ -35,6 +35,7 @@ public final class EditorPanel extends JPanel {
   public final StringInstrument bass, guitar;
   public final DrumKit drums;
   public final Kkwaenggwari kkwaeng;
+  public final GayageumSurface gayageum;
   public final LiveSoundView liveView;
   private JPanel stage, performances, keyboard;
   private final JButton performanceToggle=Theme.secondary("음 편집",this::togglePerformance);
@@ -407,6 +408,7 @@ public final class EditorPanel extends JPanel {
     drums=new DrumKit(this::pressGroup,this::releaseGroup);
     kkwaeng=new Kkwaenggwari(this::pressGroup,this::releaseGroup);
     performances.add(bass,"bass");performances.add(guitar,"guitar");performances.add(drums,"drums");performances.add(kkwaeng,"kkwaeng");
+    gayageum=new GayageumSurface(this::pressGroup,this::releaseGroup);performances.add(gayageum,"gayageum");
     melodic.put(InstrumentView.FLUTE,new FluteSurface(this::pressGroup,this::releaseGroup));
     melodic.put(InstrumentView.TRUMPET,new TrumpetSurface(this::pressGroup,this::releaseGroup));
     melodic.put(InstrumentView.VIOLIN,BowedSurface.violin(this::pressGroup,this::releaseGroup));
@@ -693,7 +695,7 @@ public final class EditorPanel extends JPanel {
   private void togglePerformance(){stop();performanceView=!performanceView;updatePerformance();}
   private void updatePerformance() {
     if(stage==null || keyboard==null)return;
-    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS||program==Kkwaenggwari.PROGRAM||melodic.containsKey(program);guitar.setElectric(program==27);piano.setMarimba(program==12);piano.setSkin(program);if(piano.firstPitch()<36)piano.resetRange();piano.setPreferredSize(new Dimension(800,pianoHeight()));
+    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS||program==Kkwaenggwari.PROGRAM||program==GayageumSurface.PROGRAM||melodic.containsKey(program);guitar.setElectric(program==27);piano.setMarimba(program==12);piano.setSkin(program);if(piano.firstPitch()<36)piano.resetRange();piano.setPreferredSize(new Dimension(800,pianoHeight()));
     keyboard.setVisible(!special);performanceToggle.setVisible(special);viewLabel.setVisible(special);if(performanceToggle.getParent()!=null)performanceToggle.getParent().setVisible(special);viewLabel.setText(performanceView?"지금은 연주 화면이에요 ·":"지금은 음 편집 화면이에요 ·");performanceToggle.setText(performanceView?"음 편집":"연주 화면");performanceToggle.setToolTipText(performanceView?"소리 덩어리를 눌러 길이와 세기를 다듬어요":"악기를 직접 눌러 연주해요");
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
@@ -702,14 +704,15 @@ public final class EditorPanel extends JPanel {
     ((CardLayout)pitchControls.getLayout()).show(pitchControls,program==Model.DRUMS?"drum":"pitch");
     if(pitchCaption!=null)pitchCaption.setText(program==Model.DRUMS?"타악기":"높낮이");
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
-    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":MMM.guitarProgram(program)?"guitar":program==Kkwaenggwari.PROGRAM?"kkwaeng":melodic.containsKey(program)?"p"+program:"drums");
+    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":MMM.guitarProgram(program)?"guitar":program==Kkwaenggwari.PROGRAM?"kkwaeng":program==GayageumSurface.PROGRAM?"gayageum":melodic.containsKey(program)?"p"+program:"drums");
     if(program==Model.DRUMS)status.setText("드럼을 클릭하거나 A S D F G H J K L · 단계 입력은 한 번에 1/4박");
     else if(program==Kkwaenggwari.PROGRAM)status.setText("꽹과리를 클릭하거나 A = 갱 · S = 지 · D = 깻");
+    else if(program==GayageumSurface.PROGRAM)status.setText("가야금 줄을 클릭하거나 숫자 1–0, -, = (1–12번 줄)");
     else if(melodic.containsKey(program))status.setText("악기를 클릭하거나 A–K = 도레미파솔라시도 · W E T Y U = 반음 · ← → 옥타브");
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("첫 음을 누르면 4박 시계가 흘러요 · 누른 만큼 길게, 쉰 만큼 쉼표로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==Kkwaenggwari.PROGRAM?"꽹과리 · 갱 · 지 · 깻 (음원에 꽹과리가 없어 아고고 소리)":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==Kkwaenggwari.PROGRAM?"꽹과리 · 갱 · 지 · 깻 (음원에 꽹과리가 없어 아고고 소리)":program==GayageumSurface.PROGRAM?"가야금 · 산조 조율 12줄 (음원에 가야금이 없어 고토 소리)":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
   }
@@ -721,7 +724,7 @@ public final class EditorPanel extends JPanel {
   };
   private KeyPlayable activeSurface() {
     int program=instrumentProgram();
-    return program==33?bass:MMM.guitarProgram(program)?guitar:program==Kkwaenggwari.PROGRAM?kkwaeng:melodic.containsKey(program)?melodic.get(program):program==Model.DRUMS?drums:piano;
+    return program==33?bass:MMM.guitarProgram(program)?guitar:program==Kkwaenggwari.PROGRAM?kkwaeng:program==GayageumSurface.PROGRAM?gayageum:melodic.containsKey(program)?melodic.get(program):program==Model.DRUMS?drums:piano;
   }
   private void releaseKeys() {
     for(KeyPlayable surface:new KeyPlayable[]{piano,bass,guitar,drums})if(surface!=null)surface.releaseAll();
@@ -760,7 +763,7 @@ public final class EditorPanel extends JPanel {
 
   private void focusInstrument() {
     int program=instrumentProgram();
-    if(program==33)bass.requestFocusInWindow();else if(MMM.guitarProgram(program))guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else if(program==Kkwaenggwari.PROGRAM)kkwaeng.requestFocusInWindow();else if(melodic.containsKey(program))melodic.get(program).requestFocusInWindow();else piano.requestFocusInWindow();
+    if(program==33)bass.requestFocusInWindow();else if(MMM.guitarProgram(program))guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else if(program==Kkwaenggwari.PROGRAM)kkwaeng.requestFocusInWindow();else if(program==GayageumSurface.PROGRAM)gayageum.requestFocusInWindow();else if(melodic.containsKey(program))melodic.get(program).requestFocusInWindow();else piano.requestFocusInWindow();
   }
   private void press(int p) {pressGroup(new int[]{p});}
   private void pressGroup(int[] pitches) {
