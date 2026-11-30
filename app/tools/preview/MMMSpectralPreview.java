@@ -18,7 +18,7 @@ public class MMMSpectralPreview {
         g.setFont(Theme.font(34,true));g.setColor(Theme.INK);g.drawString("빛이 스며드는 음",46,64);
         g.setFont(Theme.font(15,false));g.setColor(Theme.MUTED);g.drawString("실제 Swing 렌더링 · 악기별 한 색 계열 · 선택과 재생은 빛나는 테두리",46,99);
         String[] names={"PIANO  /  피아노","BASS  /  베이스","GUITAR  /  기타","DRUMS  /  드럼"};
-        String[] words={"건반의 은회색 · #C5CDD6","차콜 바디를 밝힌 회색 · #B4B3BE","밝은 목재색 · #E4C49F","드럼 셸의 흐린 코럴 · #DBB2A9"};
+        String[] words={"건반의 은회색 · #B4C3D3","차콜 바디를 밝힌 회색 · #A7A4B8","밝은 목재색 · #DFBA91","드럼 셸의 흐린 코럴 · #D6A59B"};
         int[] programs={0,33,24,Model.DRUMS};
         for(int i=0;i<4;i++){
           int x=36+(i%2)*624,y=135+(i/2)*408;
