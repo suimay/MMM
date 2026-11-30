@@ -1,6 +1,39 @@
 # MMM visual design iterations
 
-## Final direction: pearlescent notes in one hue family per instrument — 2026-11-30
+## Latest correction: clearer note centres on the pale canvas — 2026-11-30
+
+The user reviewed the actual app and found the pearl notes too faint. This correction keeps
+the approved material but deepens its centre, without changing opacity, luminous rims,
+geometry, interactions or any service code. The updated packaged review app was opened on
+the piano performance screen before committing, as requested. It uses isolated local sample
+data; this visual check does not claim a deployed-server rehearsal or an audio-quality test.
+
+| Instrument family | Previous tint | Corrected tint |
+| --- | --- | --- |
+| Piano / keys | `#C5CDD6` | `#B4C3D3` |
+| Bell | `#C6D5D0` | `#B4CBC2` |
+| Bass | `#B4B3BE` | `#A7A4B8` |
+| Guitar | `#E4C49F` | `#DFBA91` |
+| Drums | `#DBB2A9` | `#D6A59B` |
+
+Only the two central face-gradient white mixes change: `0.24 → 0.16` and `0.34 → 0.26`.
+Their alpha values, top/bottom mixes and every state-rendering operation remain unchanged.
+The preview legend reflects the same palette. An independent diff review confirmed this
+scope, `app/build.sh` passed all **640 existing checks**, and `git diff --check` passed.
+
+These are actual Swing component renders in fixed comparison layouts, not complete app
+screenshots. Previous images below are preserved to show the design process.
+
+![Corrected instrument colours and state rendering](iteration-06-pearl-contrast.png)
+
+![Corrected editor components](editor-pearl-contrast-components.png)
+
+The separately proposed logo entrance is still a design concept. Its navigation, drag-to-tune
+gestures and falling round sound particles are not implemented in this colour correction.
+
+---
+
+## Approved base: pearlescent notes in one hue family per instrument — 2026-11-30
 
 The user approved the image-first pearlescent proposal and explicitly requested implementation,
 commits, a merge into `main` and a runnable final build. The approved qualities are a gently
