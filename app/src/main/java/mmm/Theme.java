@@ -15,12 +15,12 @@ public final class Theme {
   private static final Font BOLD = loadFont("/fonts/Pretendard-Bold.otf", Font.BOLD);
   public static final Color PAPER = new Color(234, 233, 231),
       SURFACE = new Color(240, 239, 237), INK = new Color(47, 48, 50),
-      ACCENT = new Color(131, 173, 168), LINE = new Color(204, 203, 201),
+      ACCENT = new Color(190, 195, 235), LINE = new Color(204, 203, 201),
       MUTED = new Color(103, 104, 106), WASH = new Color(218, 218, 216),
       GRID = new Color(224, 223, 221), HIGHLIGHT = new Color(252, 251, 249);
-  /** Muted teal: light selection fills, clear edges, and deeper playback/text accents. */
-  public static final Color ACCENT_LIGHT = new Color(207, 223, 219), ACCENT_DEEP = new Color(62, 112, 108),
-      ACCENT_INK = new Color(32, 63, 61), ACCENT_EDGE = new Color(98, 142, 137);
+  /** Quiet periwinkle controls; sound shapes carry their own instrument materials. */
+  public static final Color ACCENT_LIGHT = new Color(232, 235, 255), ACCENT_DEEP = new Color(91, 98, 159),
+      ACCENT_INK = new Color(37, 41, 67), ACCENT_EDGE = new Color(118, 125, 178);
   /** Keep the legacy alias for selection and playhead highlights. */
   public static final Color ORANGE = ACCENT_DEEP;
 

@@ -283,7 +283,7 @@ public final class EmotionPalette extends JPanel {
       for (int pitch : chord.notes()) {
         double y = top + (high-pitch)*(bottom-top)/(double)Math.max(1,high-low);
         Shape shape = SoundShape.contour(left,y,right-left,halfHeight);
-        SoundShape.paint(g,shape,false,playingId.equals(chord.id()),true);
+        SoundShape.paint(g,shape,false,playingId.equals(chord.id()),true,chord.program());
       }
       g.dispose();
     }

@@ -32,7 +32,7 @@ public final class DayCard extends JPanel {
             Graphics2D g = (Graphics2D) raw.create();
             if (phrase != null && !phrase.notes().isEmpty())
               SoundShape.miniature(
-                  g, phrase.visualNotes(), 5, 12, getWidth() - 10, Math.max(35, getHeight() - 24));
+                  g, phrase.visualNotes(), 5, 12, getWidth() - 10, Math.max(35, getHeight() - 24), phrase.instrument());
             else {
               g.setColor(Theme.LINE);
               g.drawLine(8, getHeight() / 2, getWidth() - 8, getHeight() / 2);

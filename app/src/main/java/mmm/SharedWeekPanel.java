@@ -490,7 +490,7 @@ public final class SharedWeekPanel extends JPanel {
       g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
       if (future) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .35f));
       if (value != null) {
-        SoundShape.miniature(g, value.visualNotes(), 7, 18, getWidth() - 14, 40);
+        SoundShape.miniature(g, value.visualNotes(), 7, 18, getWidth() - 14, 40, value.instrument());
         g.setColor(Theme.MUTED);
         g.setFont(Theme.font(11, false));
         g.drawString(ArtAssets.instrumentName(value.instrument()), 7, getHeight() - 20);

@@ -308,6 +308,7 @@ public final class EditorPanel extends JPanel {
               select(i);
             },
             this::select);
+    canvas.programSource = this::instrumentProgram;
     canvas.gestureFinished = this::commitEdit;
     canvas.liveSource=this::pendingNotes;
     canvas.restSource = () -> rests;
@@ -403,6 +404,7 @@ public final class EditorPanel extends JPanel {
     drums=new DrumKit(this::pressGroup,this::releaseGroup);
     performances.add(bass,"bass");performances.add(guitar,"guitar");performances.add(drums,"drums");
     liveView=new LiveSoundView(()->notes.stream().map(n->new NoteEvent(n.start(),n.duration(),n.pitch(),Model.effectiveVelocity(n,expressions),n.articulation())).toList(),this::pendingNotes);
+    liveView.programSource=this::instrumentProgram;
     JPanel livePerformance=new JPanel(new BorderLayout(10,0));livePerformance.add(performances);livePerformance.add(liveView,BorderLayout.EAST);
     stage.add(livePerformance,"performance");center.add(stage);
     JPanel input = new JPanel(new BorderLayout(0, 7));

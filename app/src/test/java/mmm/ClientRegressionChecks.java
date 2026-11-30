@@ -6,6 +6,7 @@ public final class ClientRegressionChecks {
     ModelRepositoryTest.main(args);
     FeatureTest.main(args);
     SoundShapeTest.main(args);
+    TimbreRenderingTest.main(args);
     EnsembleDataTest.main(args);
     ExpressionTest.main(args);
     WireJsonTest.main(args);

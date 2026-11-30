@@ -20,6 +20,7 @@ public final class NoteCanvas extends JPanel {
   public Supplier<List<RestEvent>> restSource = List::of;
   public Supplier<List<ExpressionRange>> expressionSource = List::of;
   public Supplier<List<SoundShape.LiveNote>> liveSource = List::of;
+  public IntSupplier programSource = () -> 0;
   public BiConsumer<Integer, RestEvent> restEdit = (i, r) -> {};
   public IntConsumer restSelect = i -> {};
   public int selectedRest = -1;
@@ -376,6 +377,7 @@ public final class NoteCanvas extends JPanel {
         g.fillRect((int) box.getMaxX() - 5, (int) box.getY() + 8, 5, 8);
     }
     List<NoteEvent> ns = source.get();
+    int program = programSource.getAsInt();
     java.util.List<Integer> order = new java.util.ArrayList<>();
     for (int i = 0; i < ns.size(); i++) if (i != selected || !editable) order.add(i);
     if (editable && selected >= 0 && selected < ns.size()) order.add(selected);
@@ -384,7 +386,7 @@ public final class NoteCanvas extends JPanel {
       Shape shape = noteShape(n);
       boolean picked = i == selected && editable;
       boolean sounding = playhead >= n.start() && playhead < n.start() + n.gateDuration();
-      SoundShape.paint(g, shape, picked || i == inspected || (editable && marked.contains(n)), sounding, !editable);
+      SoundShape.paint(g, shape, picked || i == inspected || (editable && marked.contains(n)), sounding, !editable, program);
       if (n.articulation() == Articulation.STACCATO) {
         Point2D dot = noteCenter(n);
         g.setColor(Theme.INK);
@@ -404,7 +406,7 @@ public final class NoteCanvas extends JPanel {
             (int) (start.getY() - SoundShape.thickness(n.velocity()) - 10));
       }
     }
-    for(SoundShape.LiveNote note:liveSource.get())SoundShape.paintLive(g,liveShape(note));
+    for(SoundShape.LiveNote note:liveSource.get())SoundShape.paintLive(g,liveShape(note),program);
     if (band != null) {
       g.setColor(new Color(Theme.ORANGE.getRed(), Theme.ORANGE.getGreen(), Theme.ORANGE.getBlue(), 40));
       g.fill(band);
