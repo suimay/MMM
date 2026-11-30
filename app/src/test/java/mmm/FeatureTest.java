@@ -81,11 +81,20 @@ public final class FeatureTest {
     rejects(() -> s.join(invite), "duplicate membership denied");
     s.login("demo", "demo1234".toCharArray());
     rejects(() -> s.leave("together"), "owner cannot orphan song");
+    s.login("star", "demo1234".toCharArray());
+    rejects(() -> s.deleteSong("together"), "member cannot delete someone else's song");
+    s.login("demo", "demo1234".toCharArray());
     String expired = repo.invite("together", "demo", clock.instant());
     s.login("star", "demo1234".toCharArray());
     s.leave("together");
     rejects(() -> s.join(expired), "exact expiry boundary rejected");
     s.join(invite);
+    Song doomed = s.create("지울 곡", true, 90, 0);
+    s.invite(doomed.id());
+    s.deleteSong(doomed.id());
+    check(s.songs().stream().noneMatch(x -> x.id().equals(doomed.id())), "owner deletes a song");
+    check(repo.phrases(doomed.id()).isEmpty(), "deleted song leaves no records behind");
+    rejects(() -> s.access(doomed.id()), "deleted song can no longer be opened");
     Settings settings = new Settings(65, 24, true, true, 8);
     repo.settings("demo", settings);
     check(

@@ -31,6 +31,11 @@ public interface Repository {
 
   void leave(String id, String actor) throws IOException;
 
+  /** Deletes a song with every record and invite in it. Only the owner may do this. */
+  default void deleteSong(String id, String actor) throws IOException {
+    throw new IOException("이 저장소에서는 곡 삭제를 아직 지원하지 않아요.");
+  }
+
   String invite(String id, String actor, java.time.Instant expires) throws IOException;
 
   Song redeem(String code, String actor, java.time.Instant now) throws IOException;
