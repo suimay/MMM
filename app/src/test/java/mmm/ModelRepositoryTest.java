@@ -143,7 +143,9 @@ public final class ModelRepositoryTest {
     check(Files.readString(damagedFile).equals(bad), "malformed data never overwritten");
     MusicService nextDay = new MusicService(repo, Clock.offset(clock, Duration.ofDays(1)), true);
     nextDay.login("demo", "demo1234".toCharArray());
-    rejects(() -> nextDay.save(second), "midnight invalidates old open draft");
+    Phrase future = new Phrase(second.songId(), second.author(), nextDay.today().plusDays(1), 0,
+        second.bpm(), second.instrument(), "미래", second.notes());
+    rejects(() -> nextDay.save(future), "future dates cannot be recorded");
     MusicService normal =
         new MusicService(
             new LocalRepository(Files.createTempDirectory("mmm-normal-")), clock, false);

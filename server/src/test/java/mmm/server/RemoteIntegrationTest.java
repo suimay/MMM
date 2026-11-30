@@ -642,8 +642,9 @@ class RemoteIntegrationTest {
     RemoteRepository.RemoteException expired=assertThrows(RemoteRepository.RemoteException.class,()->service.save(draft));assertEquals(401,expired.status);
     assertThrows(IOException.class,()->service.reauthenticate("owner","wrongpass".toCharArray()));assertEquals("owner",service.user());
     service.reauthenticate("owner","test1234".toCharArray());
-    RemoteRepository.RemoteException midnight=assertThrows(RemoteRepository.RemoteException.class,()->service.save(draft));assertEquals("TODAY_ONLY",midnight.code);
-    assertEquals("초안",draft.memo());assertEquals(DAY.plusDays(1),service.today());assertEquals(0,db.queryForObject("SELECT count(*) FROM bar_records",Integer.class));
+    // Past days may be recorded, so a draft left open over midnight is saved on its own date.
+    assertEquals(DAY.plusDays(1),service.today());service.save(draft);
+    assertEquals("초안",draft.memo());assertEquals(1,db.queryForObject("SELECT count(*) FROM bar_records WHERE record_date=?",Integer.class,DAY));
   }
 
   @Test void lostSaveResponseRetriesSameRequestOnce() throws Exception {

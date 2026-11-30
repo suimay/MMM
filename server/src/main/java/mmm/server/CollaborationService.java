@@ -195,7 +195,7 @@ public class CollaborationService {
       }
       catch(Exception ex){throw new IllegalStateException("저장 응답 복원 실패",ex);}
     }
-    if(!date.equals(today()))throw new ApiFailure(403,"TODAY_ONLY","서버의 오늘 기록만 저장할 수 있습니다. 초안을 유지했습니다.");
+    if(date.isAfter(today()))throw new ApiFailure(403,"FUTURE_DATE","앞으로의 날짜에는 기록할 수 없어요. 초안을 유지했습니다.");
     Phrase draft=body.model(songId.toString(),actor,date);
     if(draft.empty())throw ApiFailure.invalid("음 또는 명시적인 쉼을 입력하세요.");
     if(song.type()==SongType.SHARED&&draft.bpm()!=song.bpm())throw ApiFailure.invalid("공동 곡은 곡의 공통 BPM을 사용합니다.");
