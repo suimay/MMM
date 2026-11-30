@@ -24,11 +24,11 @@ public final class SoundShape {
   /** Each instrument keeps one quiet hue family, including its reflected light. */
   private static Color tone(int program) {
     return switch (timbre(program)) {
-      case KEYS -> new Color(0xC5CDD6);   // Pearl/silver grey from the keyboard's neutral keys.
-      case BELL -> new Color(0xC6D5D0);   // Pale silver-green for saved bell instruments.
-      case BASS -> new Color(0xB4B3BE);   // The charcoal bass body, lifted to a soft graphite.
-      case GUITAR -> new Color(0xE4C49F); // Light maple/amber from the wooden guitar body.
-      case DRUMS -> new Color(0xDBB2A9);  // Muted coral from the reddish drum shells.
+      case KEYS -> new Color(0xB4C3D3);   // Pearl/silver grey from the keyboard's neutral keys.
+      case BELL -> new Color(0xB4CBC2);   // Pale silver-green for saved bell instruments.
+      case BASS -> new Color(0xA7A4B8);   // The charcoal bass body, lifted to a soft graphite.
+      case GUITAR -> new Color(0xDFBA91); // Light maple/amber from the wooden guitar body.
+      case DRUMS -> new Color(0xD6A59B);  // Muted coral from the reddish drum shells.
     };
   }
 
@@ -84,8 +84,8 @@ public final class SoundShape {
     g.setPaint(new LinearGradientPaint(
         new Point2D.Double(b.getCenterX(),b.getY()),new Point2D.Double(b.getCenterX(),b.getMaxY()),
         new float[]{0,.42f,.72f,1},
-        new Color[]{alpha(mix(tint,Color.WHITE,.68),221),alpha(mix(tint,Color.WHITE,.24),198),
-          alpha(mix(tint,Color.WHITE,.34),208),alpha(mix(lightTint,Color.WHITE,.72),235)}));
+        new Color[]{alpha(mix(tint,Color.WHITE,.68),221),alpha(mix(tint,Color.WHITE,.16),198),
+          alpha(mix(tint,Color.WHITE,.26),208),alpha(mix(lightTint,Color.WHITE,.72),235)}));
     g.fill(shape);
     // The light follows the rounded edge; the centre stays broad and calm.
     Graphics2D face=(Graphics2D)g.create();face.clip(shape);
