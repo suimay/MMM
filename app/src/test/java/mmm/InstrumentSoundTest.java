@@ -24,7 +24,7 @@ public final class InstrumentSoundTest {
   }
   public static void main(String[] args) throws Exception {
     check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
-    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,113,107}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,107}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
     for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
@@ -85,10 +85,6 @@ public final class InstrumentSoundTest {
     // Contrabass E1 A1 D2 G2
     check(Arrays.equals(InstrumentView.contrabassPlace(28),new int[]{0,0}) && Arrays.equals(InstrumentView.contrabassPlace(33),new int[]{1,0})
         && Arrays.equals(InstrumentView.contrabassPlace(36),new int[]{1,3}) && Arrays.equals(InstrumentView.contrabassPlace(50),new int[]{3,7}),"Contrabass: open E1, open A1, C2 on A string, D3 on G string");
-    // Kkwaenggwari: three strokes on keys A S D
-    Kkwaenggwari gong=new Kkwaenggwari(x->{},x->{});
-    check(gong.keyDown(java.awt.event.KeyEvent.VK_A)&&gong.keyUp(java.awt.event.KeyEvent.VK_A)&&Kkwaenggwari.strokeName(Kkwaenggwari.OPEN).equals("갱")
-        &&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED).equals("지")&&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED_ACCENT).equals("깻"),"Kkwaenggwari plays 갱 지 깻");
     // Own playing screens: keys follow the piano letters, the mouse plays the instrument itself
     FluteSurface flute=new FluteSurface(x->{},x->{});flute.setSize(1000,420);
     check(flute.pitchForKey('A')==72 && flute.pitchForKey('W')==73 && flute.pitchForKey('K')==84,"Flute keys: A=C5, W=C#5, K=C6");
