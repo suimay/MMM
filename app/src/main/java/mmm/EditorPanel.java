@@ -708,7 +708,7 @@ public final class EditorPanel extends JPanel {
     else if(melodic.containsKey(program))status.setText("악기를 클릭하거나 A–K = 도레미파솔라시도 · W E T Y U = 반음 · ← → 옥타브");
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
-    if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
+    if(mode.getSelectedIndex()==2)status.setText("첫 음을 누르면 4박 시계가 흘러요 · 누른 만큼 길게, 쉰 만큼 쉼표로 기록");
     keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==Kkwaenggwari.PROGRAM?"꽹과리 · 갱 · 지 · 깻 (음원에 꽹과리가 없어 아고고 소리)":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
@@ -769,7 +769,8 @@ public final class EditorPanel extends JPanel {
     if(mode.getSelectedIndex()==2 && !recording) {
       if(cursor>=Model.BAR && active.isEmpty()){status.setText("4박이 찼어요. ‘새로 연주’ 또는 ‘다시 연주’로 새 입력을 시작하세요.");return;}
       if(notes.size()+active.size()+pitches.length>128)return;
-      if(active.isEmpty()){heldSession=true;heldStart=cursor;origin=nanoTime.getAsLong();}
+      // The first press starts the clock; it keeps running between notes, so pauses stay as rests.
+      if(!heldSession){heldSession=true;heldStart=cursor;origin=nanoTime.getAsLong();lastClick=Long.MIN_VALUE;}
       long start=captureTicks();if(start>=Model.BAR){stop();return;}
       for(int p:pitches){active.putIfAbsent(p,start);activeVelocity.putIfAbsent(p,strength);}
       dirty=true;canvas.repaint();liveView.repaint();
@@ -820,7 +821,7 @@ public final class EditorPanel extends JPanel {
         candidate.add(n);
         if(validTimeline(candidate,rests,expressions)){notes.add(n);dirty=true;canvas.selectedRest=-1;canvas.selected=notes.size()-1;select(canvas.selected);}
       }
-      if(active.isEmpty()){heldSession=false;resetCursor();commitEdit();}
+      if(active.isEmpty()){if(!heldSession)resetCursor();commitEdit();}
       canvas.repaint();liveView.repaint();
     }
   }
@@ -866,8 +867,8 @@ public final class EditorPanel extends JPanel {
             + " · 메모 "
             + memo.getText().codePointCount(0, memo.getText().length())
             + "/20자");
-    if ((waiting || recording) && app.settings.metronome()) {
-      long beat = Math.floorDiv(ticks(), 480);
+    if ((waiting || recording || heldSession) && app.settings.metronome()) {
+      long beat = Math.floorDiv(heldSession ? captureTicks() : ticks(), 480);
       if (beat != lastClick) {
         lastClick = beat;
         app.midi.click(Math.floorMod(beat, 4) == 0);
@@ -889,9 +890,9 @@ public final class EditorPanel extends JPanel {
         stop();
         status.setText("녹음 완료 · 음을 드래그해 다듬어 보세요.");
       }
-    } else if(heldSession && !active.isEmpty()) {
+    } else if(heldSession) {
       canvas.playhead=Math.min(Model.BAR-1,captureTicks());
-      status.setText("누르는 중 · "+String.format(java.util.Locale.ROOT,"%.2f",Math.min(Model.BAR,captureTicks())/(double)Model.PPQ)+" / 4박");
+      status.setText((active.isEmpty()?"쉬는 중 (쉼표로 남아요) · ":"누르는 중 · ")+String.format(java.util.Locale.ROOT,"%.2f",Math.min(Model.BAR,captureTicks())/(double)Model.PPQ)+" / 4박");
       if(captureTicks()>=Model.BAR){stop();status.setText("4박 입력 완료 · 음 편집에서 길이와 세기를 다듬어 보세요.");}
     } else canvas.playhead = app.midi.position();
     canvas.repaint();
@@ -945,7 +946,7 @@ public final class EditorPanel extends JPanel {
   public void stop() {
     waiting = false;
     long end=captureTicks();for (int p : new ArrayList<>(active.keySet())) release(p,end);
-    heldSession=false;activeVelocity.clear();
+    boolean wasHeld=heldSession;heldSession=false;activeVelocity.clear();if(wasHeld)resetCursor();
     recording = false;
     if (piano != null) piano.releaseAll();
     if(bass!=null)bass.releaseAll();if(guitar!=null)guitar.releaseAll();if(drums!=null)drums.releaseAll();
