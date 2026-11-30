@@ -13,8 +13,25 @@ import javax.sound.midi.Synthesizer;
  */
 public final class SoundLibrary {
   public static final String RESOURCE = "/sound/GeneralUser-GS.sf2";
-  private static Soundbank bank;
-  private static boolean tried;
+  /** Sung 아 · 우 · 뚜 · 두 notes (Vocal: Chiaki), loaded over General MIDI programs 52 to 55. */
+  public static final String VOICE = "/sound/MMM-Voice.sf2";
+  public static final int[] VOICE_PROGRAMS = {52, 53, 54, 55};
+  private static Soundbank bank, voice;
+  private static boolean tried, triedVoice;
+
+  public static synchronized Soundbank voice() {
+    if (!triedVoice) {
+      triedVoice = true;
+      try (InputStream in = SoundLibrary.class.getResourceAsStream(VOICE)) {
+        if (in != null) voice = MidiSystem.getSoundbank(new BufferedInputStream(in, 1 << 16));
+      } catch (Exception unreadable) {
+        voice = null;
+      }
+    }
+    return voice;
+  }
+
+  public static boolean isVoice(int program) { return program >= 52 && program <= 55; }
 
   private SoundLibrary() {}
 
@@ -36,7 +53,10 @@ public final class SoundLibrary {
     if (sampled == null || !synth.isSoundbankSupported(sampled)) return false;
     Soundbank builtIn = synth.getDefaultSoundbank();
     if (builtIn != null) synth.unloadAllInstruments(builtIn);
-    return synth.loadAllInstruments(sampled);
+    boolean ok = synth.loadAllInstruments(sampled);
+    Soundbank sung = voice();
+    if (ok && sung != null && synth.isSoundbankSupported(sung)) synth.loadAllInstruments(sung);
+    return ok;
   }
 
   public static String name() {

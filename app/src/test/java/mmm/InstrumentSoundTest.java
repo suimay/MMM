@@ -23,8 +23,10 @@ public final class InstrumentSoundTest {
     send(router,ShortMessage.CONTROL_CHANGE,channel,0,120);send(router,ShortMessage.PROGRAM_CHANGE,channel,0,0);send(router,ShortMessage.NOTE_ON,channel,pitch,100);
   }
   public static void main(String[] args) throws Exception {
-    check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
-    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,107}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    check(Arrays.equals(MMM.PROGRAMS,new int[]{0,4,81,12,24,27,33,40,43,46,73,56,128,107,52,53,54,55}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Instruments are grouped: keys, guitars and bass, strings, winds, drums, gayageum, voice");
+    // Voice: sung 아 우 뚜 두 samples are loaded over programs 52-55
+    javax.sound.midi.Soundbank sung=SoundLibrary.voice();
+    check(sung!=null&&sung.getInstruments().length==4&&java.util.Arrays.stream(sung.getInstruments()).allMatch(i->SoundLibrary.isVoice(i.getPatch().getProgram())&&i.getPatch().getBank()==0),"Voice soundfont holds 아 우 뚜 두 on programs 52-55");
     for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
