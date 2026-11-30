@@ -819,7 +819,7 @@ public final class EditorPanel extends JPanel {
     stop();
     if ((!notes.isEmpty() || !rests.isEmpty())
         && JOptionPane.showConfirmDialog(
-                this, "현재 음을 지우고 녹음할까요?", "D05 · 다시 녹음", JOptionPane.OK_CANCEL_OPTION)
+                this, "현재 음을 지우고 녹음할까요?", "다시 녹음", JOptionPane.OK_CANCEL_OPTION)
             != JOptionPane.OK_OPTION) return;
     notes.clear();
     rests.clear();
@@ -947,7 +947,7 @@ public final class EditorPanel extends JPanel {
     stop();
     if ((!notes.isEmpty() || !rests.isEmpty())
         && JOptionPane.showConfirmDialog(
-                this, "현재 초안의 음을 지울까요? 메모는 유지됩니다.", "D05 · 다시 연주", JOptionPane.OK_CANCEL_OPTION)
+                this, "현재 초안의 음을 지울까요? 메모는 유지됩니다.", "다시 연주", JOptionPane.OK_CANCEL_OPTION)
             != JOptionPane.OK_OPTION) return;
     notes.clear();
     rests.clear();

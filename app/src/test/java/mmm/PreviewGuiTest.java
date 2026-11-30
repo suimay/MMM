@@ -52,7 +52,7 @@ public final class PreviewGuiTest {
         check(get("screen").equals("S06") && !app.editor.memo.getText().equals("미리보기 초안"),"Reload restores the editor from saved music");
         app.editor.memo.setText("미리보기 저장");dialog("저장하고 이동");
         javax.swing.Timer confirmation=new javax.swing.Timer(30,null);
-        confirmation.addActionListener(event->{for(Window window:Window.getWindows())if(window instanceof JDialog d && d.isVisible() && d.getTitle().startsWith("D03")) {
+        confirmation.addActionListener(event->{for(Window window:Window.getWindows())if(window instanceof JDialog d && d.isVisible() && d.getTitle().equals("저장 확인")) {
           AbstractButton ok=button(d,"확인");if(ok!=null){confirmation.stop();ok.doClick();}
         }});confirmation.start();
         button(app,"변경 반영 · F5").doClick();
