@@ -123,6 +123,11 @@ public final class FeatureTest {
             && ScorePanel.diatonic(64) == 2
             && ScorePanel.diatonic(72) == 7,
         "staff pitch mapping");
+    Phrase drumBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, Model.DRUMS, "", List.of(new NoteEvent(0, 480, 36, 90)));
+    Phrase bassBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 33, "", List.of(new NoteEvent(0, 480, 43, 90)));
+    check(ScorePanel.clef(drumBar) == ScorePanel.Clef.PERCUSSION && ScorePanel.position(drumBar, 36) == 3
+        && ScorePanel.position(drumBar, 42) > ScorePanel.position(drumBar, 38), "drums use a percussion staff, kick low and hi-hat high");
+    check(ScorePanel.clef(bassBar) == ScorePanel.Clef.BASS && ScorePanel.position(bassBar, 43) == 2, "bass uses a bass clef with G2 on the bottom line");
     check(ScorePanel.beatX(960) - ScorePanel.beatX(480) == 200, "staff uses same start ticks");
     ScorePanel score = new ScorePanel("검증", List.of(custom));
     score.setSize(score.getPreferredSize());
