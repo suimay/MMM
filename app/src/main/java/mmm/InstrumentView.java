@@ -162,6 +162,13 @@ public final class InstrumentView extends JComponent {
 
   public int shownPitch() { return pitch; }
 
+  /** Caption for any supported instrument and note, used by the playing surfaces. */
+  public String captionFor(int program, int pitch) {
+    this.program = program;
+    this.pitch = pitch;
+    return caption();
+  }
+
   public String caption() {
     if (pitch < 0) return switch (program) {
       case FLUTE -> "음을 누르면 플루트 운지가 보여요";

@@ -89,6 +89,25 @@ public final class InstrumentSoundTest {
     Kkwaenggwari gong=new Kkwaenggwari(x->{},x->{});
     check(gong.keyDown(java.awt.event.KeyEvent.VK_A)&&gong.keyUp(java.awt.event.KeyEvent.VK_A)&&Kkwaenggwari.strokeName(Kkwaenggwari.OPEN).equals("갱")
         &&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED).equals("지")&&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED_ACCENT).equals("깻"),"Kkwaenggwari plays 갱 지 깻");
+    // Own playing screens: keys follow the piano letters, the mouse plays the instrument itself
+    FluteSurface flute=new FluteSurface(x->{},x->{});flute.setSize(1000,420);
+    check(flute.pitchForKey('A')==72 && flute.pitchForKey('W')==73 && flute.pitchForKey('K')==84,"Flute keys: A=C5, W=C#5, K=C6");
+    java.lang.reflect.Method rail=FluteSurface.class.getDeclaredMethod("rail");rail.setAccessible(true);
+    java.awt.Rectangle r=(java.awt.Rectangle)rail.invoke(flute);java.awt.Rectangle pad=flute.railPad(5,r);
+    check(flute.pitchAt(new java.awt.Point((int)pad.getCenterX(),(int)pad.getCenterY()))==77,"Flute note rail pad 6 plays F5");
+    BowedSurface violin=BowedSurface.violin(x->{},x->{});violin.setSize(1000,420);
+    java.lang.reflect.Method rowY=BowedSurface.class.getDeclaredMethod("rowY",int.class),cell=BowedSurface.class.getDeclaredMethod("cellCenter",int.class);
+    rowY.setAccessible(true);cell.setAccessible(true);
+    // row 1 is the A string (rows from the top: E A D G); two semitones up is B4
+    check(violin.pitchAt(new java.awt.Point((int)(double)cell.invoke(violin,2),(int)(double)rowY.invoke(violin,1)))==71,"Violin: A string, 1st finger plays B4");
+    check(violin.pitchAt(new java.awt.Point((int)(double)cell.invoke(violin,0),(int)(double)rowY.invoke(violin,3)))==55,"Violin: open G string plays G3");
+    BowedSurface bass=BowedSurface.contrabass(x->{},x->{});bass.setSize(1000,420);
+    check(bass.pitchAt(new java.awt.Point((int)(double)cell.invoke(bass,0),(int)(double)rowY.invoke(bass,3)))==28,"Contrabass: open E string plays E1");
+    HarpSurface harp=new HarpSurface(x->{},x->{});harp.setSize(1000,420);
+    java.lang.reflect.Method sx=HarpSurface.class.getDeclaredMethod("stringX",int.class),st=HarpSurface.class.getDeclaredMethod("stringTop",int.class),sb=HarpSurface.class.getDeclaredMethod("stringBottom",int.class);
+    sx.setAccessible(true);st.setAccessible(true);sb.setAccessible(true);
+    check(harp.pitchAt(new java.awt.Point((int)(double)sx.invoke(harp,7),(int)(((double)st.invoke(harp,7)+(double)sb.invoke(harp,7))/2)))==60,"Harp: the 8th string from the column is middle C");
+    check(harp.keyDown('W') && harp.shownPitch()==61 && InstrumentView.harpPedal(61).equals("C"),"Harp: W plays C#4 with the C pedal");
     check(MMM.guitarProgram(24) && MMM.guitarProgram(27) && !MMM.guitarProgram(33),"Electric guitar plays on the guitar fretboard");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");
