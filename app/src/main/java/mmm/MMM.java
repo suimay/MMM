@@ -408,7 +408,7 @@ public final class MMM extends JFrame {
     }
     if (editor!=null && e instanceof RemoteRepository.RemoteException remote && remote.code.equals("VERSION_CONFLICT")) {
       Object[] choices={"최신 저장본 보기","초안 유지"};
-      int choice=JOptionPane.showOptionDialog(this,e.getMessage(),"D05 · 저장본 충돌",JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,choices,choices[1]);
+      int choice=JOptionPane.showOptionDialog(this,e.getMessage(),"저장본 충돌",JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,choices,choices[1]);
       if(choice==0) {
         Phrase draft=editor.snapshot();
         work(()->service.phrases(draft.songId()),records->{
@@ -425,7 +425,7 @@ public final class MMM extends JFrame {
     JOptionPane.showMessageDialog(
         this,
         e.getMessage() + (editor==null ? "" : "\n편집 초안과 기존 저장본은 유지됩니다. 원인을 확인하고 같은 작업을 다시 시도하세요."),
-        "D05 · 작업을 완료하지 못했어요",
+        "작업을 완료하지 못했어요",
         JOptionPane.ERROR_MESSAGE);
   }
 
@@ -437,14 +437,14 @@ public final class MMM extends JFrame {
     JPanel fields=new JPanel(new GridLayout(0,1,5,8));
     fields.add(new JLabel("세션이 만료되었습니다. 같은 계정으로 다시 로그인하세요."));
     fields.add(id);fields.add(password);
-    if(JOptionPane.showConfirmDialog(this,fields,"D05 · 다시 로그인",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+    if(JOptionPane.showConfirmDialog(this,fields,"다시 로그인",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
     char[] pass=password.getPassword();password.setText("");
     work(()->{try{service.reauthenticate(id.getText().strip(),pass);return null;}finally{Arrays.fill(pass,'\0');}},
         ignored->{
           if(editor==null)library();
           else JOptionPane.showMessageDialog(this,"로그인했습니다. 초안을 확인하고 저장을 다시 시도하세요.","로그인 완료",JOptionPane.INFORMATION_MESSAGE);
         },
-        failure->JOptionPane.showMessageDialog(this,"로그인하지 못했습니다. 입력과 연결을 확인하세요. 초안은 유지됩니다.","D05 · 다시 로그인 실패",JOptionPane.ERROR_MESSAGE));
+        failure->JOptionPane.showMessageDialog(this,"로그인하지 못했습니다. 입력과 연결을 확인하세요. 초안은 유지됩니다.","다시 로그인 실패",JOptionPane.ERROR_MESSAGE));
   }
 
   void show(String id, JPanel panel) {
@@ -594,7 +594,7 @@ public final class MMM extends JFrame {
           JOptionPane.showOptionDialog(
               this,
               "아직 저장하지 않은 오늘의 소리가 있어요.",
-              "D04 · 미저장 변경 처리",
+              "미저장 변경 처리",
               JOptionPane.DEFAULT_OPTION,
               JOptionPane.QUESTION_MESSAGE,
               null,
@@ -622,7 +622,7 @@ public final class MMM extends JFrame {
   }
 
   private void login(String id) {
-    JPanel p = Theme.page("S02", "다시 만나 반가워요.", service.remote() ? "원격 계정 · " + service.storageDescription() : "이 기기에만 저장되는 로컬 데모 인증입니다. 실제 서비스 비밀번호를 사용하지 마세요.");
+    JPanel p = Theme.page("S02", "다시 만나 반가워요.", service.remote() ? "서버 계정 · " + service.storageDescription() : "이 기기에만 저장되는 로컬 데모 인증입니다. 실제 서비스 비밀번호를 사용하지 마세요.");
     JTextField user = new JTextField(id, 24);
     JPasswordField password = new JPasswordField(24);
     JLabel message =
@@ -666,7 +666,7 @@ public final class MMM extends JFrame {
   }
 
   private void signup() {
-    JPanel p = Theme.page("S03", "나의 작은 기록을 시작해요.", service.remote() ? "원격 계정 생성 · " + service.storageDescription() : "로컬 계정 · 외부 서버 전송 없음");
+    JPanel p = Theme.page("S03", "나의 작은 기록을 시작해요.", service.remote() ? "서버 계정 만들기 · " + service.storageDescription() : "로컬 계정 · 외부 서버 전송 없음");
     JTextField id = new JTextField(20), nick = new JTextField(20);
     JPasswordField pw = new JPasswordField(20), confirm = new JPasswordField(20);
     JPanel form = new JPanel(new GridLayout(0, 2, 12, 12));
@@ -922,7 +922,7 @@ public final class MMM extends JFrame {
     JPanel p = Theme.column();
     p.add(new JLabel("기록할 지난 날을 고르세요. 최근 2주까지 고를 수 있어요."));
     p.add(pick);
-    if (JOptionPane.showConfirmDialog(this, p, "D04 · 지난 날 기록", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION)
+    if (JOptionPane.showConfirmDialog(this, p, "지난 날 기록", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION)
       return;
     LocalDate day = days.get(pick.getSelectedIndex());
     work(() -> service.phrases(current.id()), all -> edit(find(all, service.user(), day), day));
@@ -1014,7 +1014,7 @@ public final class MMM extends JFrame {
     memo.setEditable(false);
     confirm.add(memo);
     confirm.add(new JLabel(service.storageDescription()));
-    if (JOptionPane.showConfirmDialog(this, confirm, "D03 · 저장 확인", JOptionPane.OK_CANCEL_OPTION)
+    if (JOptionPane.showConfirmDialog(this, confirm, "저장 확인", JOptionPane.OK_CANCEL_OPTION)
         != JOptionPane.OK_OPTION) return;
     work(
         () -> service.save(draft),
@@ -1167,14 +1167,14 @@ public final class MMM extends JFrame {
   private void chooseSongToDelete(List<Song> songs) {
     List<Song> mine = songs.stream().filter(x -> x.owner().equals(service.user())).toList();
     if (mine.isEmpty()) {
-      JOptionPane.showMessageDialog(this, "내가 만든 곡이 없어요. 곡은 만든 사람만 삭제할 수 있어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      JOptionPane.showMessageDialog(this, "내가 만든 곡이 없어요. 곡은 만든 사람만 삭제할 수 있어요.", "곡 삭제", JOptionPane.INFORMATION_MESSAGE);
       return;
     }
     JComboBox<String> pick = new JComboBox<>(mine.stream().map(x -> (x.shared() ? "함께 곡 · " : "개인 곡 · ") + x.name()).toArray(String[]::new));
     JPanel p = Theme.column();
     p.add(new JLabel("삭제할 곡을 고르세요. 내가 만든 곡만 보여요."));
     p.add(pick);
-    if (JOptionPane.showConfirmDialog(this, p, "D05 · 곡 삭제", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION)
+    if (JOptionPane.showConfirmDialog(this, p, "곡 삭제", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION)
       deleteSongDialog(mine.get(pick.getSelectedIndex()));
   }
 
@@ -1188,11 +1188,11 @@ public final class MMM extends JFrame {
     JTextField confirm = new JTextField(24);
     p.add(confirm);
     Object[] options = {"취소", "삭제"};
-    int choice = JOptionPane.showOptionDialog(this, p, "D05 · 곡 삭제", JOptionPane.DEFAULT_OPTION,
+    int choice = JOptionPane.showOptionDialog(this, p, "곡 삭제", JOptionPane.DEFAULT_OPTION,
         JOptionPane.WARNING_MESSAGE, null, options, options[0]);
     if (choice != 1) return;
     if (!confirm.getText().strip().equals(song.name().strip())) {
-      JOptionPane.showMessageDialog(this, "곡 이름이 달라서 삭제하지 않았어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      JOptionPane.showMessageDialog(this, "곡 이름이 달라서 삭제하지 않았어요.", "곡 삭제", JOptionPane.INFORMATION_MESSAGE);
       return;
     }
     String id = song.id();
@@ -1211,7 +1211,7 @@ public final class MMM extends JFrame {
     Song expected = current;
     JPanel p =
         Theme.page(
-            "S10", "곡·참여자 관리", (service.remote() ? "서버 권한 검사" : "로컬 권한 확인") + " · 소유자: " + current.owner() + " · 저장하기 전 변경은 적용되지 않습니다.");
+            "S10", "곡·참여자 관리", "만든 사람: " + current.owner() + " · 저장해야 바뀐 내용이 적용돼요.");
     JTextField name = new JTextField(current.name(), 26);
     JSpinner bpm = new JSpinner(new SpinnerNumberModel(current.bpm(), 40, 200, 1));
     JComboBox<String> instrument = new JComboBox<>(INSTRUMENT_NAMES);
@@ -1232,7 +1232,7 @@ public final class MMM extends JFrame {
                     new Object[] {
                       u,
                       u.equals(current.owner()) ? "소유자" : "참여자",
-                      u.equals(service.user()) ? "나" : service.remote() ? "원격 계정" : "로컬 계정"
+                      u.equals(service.user()) ? "나" : "함께하는 사람"
                     })
             .toArray(Object[][]::new);
     JTable table =
@@ -1269,7 +1269,7 @@ public final class MMM extends JFrame {
               if (JOptionPane.showOptionDialog(
                       this,
                       "이 곡의 접근 권한을 내려놓습니다. 기존 소리 기록은 곡에 남습니다.",
-                      "D05 · 함께 곡 탈퇴",
+                      "함께 곡 탈퇴",
                       JOptionPane.DEFAULT_OPTION,
                       JOptionPane.WARNING_MESSAGE,
                       null,
@@ -1445,7 +1445,7 @@ public final class MMM extends JFrame {
     final Path path = chosen;
     if (Files.exists(path)
         && JOptionPane.showConfirmDialog(
-                this, "같은 이름의 MIDI 파일을 덮어쓸까요?", "D05 · 파일 확인", JOptionPane.OK_CANCEL_OPTION)
+                this, "같은 이름의 MIDI 파일을 덮어쓸까요?", "파일 확인", JOptionPane.OK_CANCEL_OPTION)
             != JOptionPane.OK_OPTION) return;
     work(
         () -> {
@@ -1456,7 +1456,7 @@ public final class MMM extends JFrame {
             JOptionPane.showMessageDialog(
                 this,
                 "MIDI 파일을 저장했습니다.\n" + path,
-                "D05 · 내보내기 완료",
+                "내보내기 완료",
                 JOptionPane.INFORMATION_MESSAGE));
   }
 
@@ -1508,7 +1508,7 @@ public final class MMM extends JFrame {
             illustration.setIcon(ArtAssets.instrument(instrumentProgram(inst), 70));
         });
 
-    if (JOptionPane.showConfirmDialog(this, p, "D01 · 새 곡 만들기", JOptionPane.OK_CANCEL_OPTION)
+    if (JOptionPane.showConfirmDialog(this, p, "새 곡 만들기", JOptionPane.OK_CANCEL_OPTION)
         == JOptionPane.OK_OPTION) {
       String title = name.getText();
       boolean joint = shared.isSelected();
@@ -1532,7 +1532,7 @@ public final class MMM extends JFrame {
             JTextField code = new JTextField(value, 28);
             code.setEditable(false);
             JPanel p = Theme.column();
-            p.add(new JLabel((service.remote() ? "이 곡에 초대 · " : "같은 기기의 로컬 초대 · ") + "발급일부터 7일간 유효"));
+            p.add(new JLabel(("이 곡에 초대 · ") + "발급일부터 7일간 유효"));
             p.add(code);
             if (service.repository instanceof RemoteRepository remote) {
               JTextField serverAddress = new JTextField(remote.endpoint(),42);
@@ -1555,20 +1555,20 @@ public final class MMM extends JFrame {
                           .setContents(new java.awt.datatransfer.StringSelection(value), null);
                       code.selectAll();
                     }));
-            JOptionPane.showMessageDialog(this, p, "D02 · 초대 코드", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, p, "초대 코드", JOptionPane.INFORMATION_MESSAGE);
           });
       return;
     }
     JTextField code = new JTextField(28);
     code.setName("invite-code-input");
     JPanel p = Theme.column();
-    p.add(new JLabel(service.remote() ? "이 서버의 곡 소유자가 발급한 초대 코드를 입력하세요." : "소유자가 발급한 로컬 초대 코드를 입력하세요."));
+    p.add(new JLabel("곡을 만든 사람에게 받은 초대 코드를 입력하세요."));
     p.add(code);
     JComboBox<String> myInst = new JComboBox<>(INSTRUMENT_NAMES);
     selectInstrument(myInst, settings.instrument());
     p.add(Theme.row(new JLabel("내 악기"), myInst));
     p.add(Theme.muted("들어온 뒤에도 곡 화면에서 언제든 바꿀 수 있어요."));
-    if (JOptionPane.showConfirmDialog(this, p, "D02 · 초대 참여", JOptionPane.OK_CANCEL_OPTION)
+    if (JOptionPane.showConfirmDialog(this, p, "초대 참여", JOptionPane.OK_CANCEL_OPTION)
         == JOptionPane.OK_OPTION) {
       String value = code.getText().strip();
       joinSharedSong(value, instrumentProgram(myInst));
@@ -1598,7 +1598,7 @@ public final class MMM extends JFrame {
     tabs.addTab("소리", sound);
     JTextArea account =
         new JTextArea(
-            (service.remote() ? "원격 계정: " : "로컬 계정: ")
+            (service.remote() ? "서버 계정: " : "이 기기 계정: ")
                 + service.user()
                 + "\n\n저장 위치: "
                 + (service.remote() ? service.storageDescription() : dataPath)
@@ -1640,7 +1640,7 @@ public final class MMM extends JFrame {
                 "로그아웃",
                 () -> {
                   if (JOptionPane.showConfirmDialog(
-                          this, "계정에서 로그아웃할까요?", "D05 · 로그아웃", JOptionPane.OK_CANCEL_OPTION)
+                          this, "계정에서 로그아웃할까요?", "로그아웃", JOptionPane.OK_CANCEL_OPTION)
                       == JOptionPane.OK_OPTION) {
                     work(()->{service.logout();return null;},ignored->start());
                   }

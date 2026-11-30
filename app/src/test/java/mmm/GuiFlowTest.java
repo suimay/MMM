@@ -136,8 +136,17 @@ public final class GuiFlowTest {
 
   static void captureDialog(JDialog dialog) throws Exception {
     String title = dialog.getTitle();
-    if (title == null || !title.matches("D0[1-5].*")) return;
-    String id = title.substring(0, 3);
+    // Dialog titles no longer show design codes, so map the visible titles back to D01–D05.
+    String id = title == null ? null : switch (title) {
+      case "새 곡 만들기" -> "D01";
+      case "초대 코드", "초대 참여" -> "D02";
+      case "저장 확인" -> "D03";
+      case "미저장 변경 처리" -> "D04";
+      case "저장본 충돌", "작업을 완료하지 못했어요", "다시 로그인", "곡 삭제", "함께 곡 탈퇴",
+          "파일 확인", "내보내기 완료", "로그아웃", "다시 녹음" -> "D05";
+      default -> null;
+    };
+    if (id == null) return;
     BufferedImage picture =
         new BufferedImage(dialog.getWidth(), dialog.getHeight(), BufferedImage.TYPE_INT_RGB);
     Graphics2D graphics = picture.createGraphics();
