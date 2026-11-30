@@ -1,6 +1,6 @@
 # 맥에서 기존 공유 서버에 접속하기
 
-현재 main의 로고 도입부·진주빛 음 디자인·초대 후 바로 입장·자동 갱신을 그대로 사용한다. 기존 `app/run.command`와 `app/connect.command`의 실행 방식은 변경하지 않는다. Windows 호스트의 서버와 Cloudflare 주소도 그대로 사용한다.
+현재 main의 로고 도입부·진주빛 음 디자인·초대 후 바로 입장·자동 갱신을 그대로 사용한다. 기존 `app/run.command`와 `app/connect.command`로 실행한다. Windows 호스트의 서버와 Cloudflare 주소도 그대로 사용한다.
 
 ## 접속용 ZIP으로 실행
 
@@ -15,7 +15,7 @@
 
 ## 기존 소스 실행 방식
 
-GitHub 최신 main을 받은 뒤 **`app/connect.command`**를 그대로 실행한다. 최초 빌드가 필요하면 기존과 같이 JDK 21 이상을 사용한다. `app/run.command`의 일반 로컬 실행, `app/package-mac.sh`의 `.app` 생성 방식도 유지한다.
+GitHub 최신 main을 받은 뒤 **`app/connect.command`**를 그대로 실행한다. 소스 폴더에서는 최신 빌드를 확인하며 소스가 더 새로우면 JDK 21 이상으로 클라이언트를 빌드한다. 기존 앱 창은 닫고 다시 열어야 새 화면을 볼 수 있다. Windows 공동 서버와 터널은 재시작할 필요가 없다. `app/run.command`의 일반 로컬 실행, `app/package-mac.sh`의 `.app` 생성 방식도 유지한다. 실행 ZIP에는 소스가 없으며 포함된 JAR를 기존 방식으로 실행한다.
 
 ## 배포 파일 다시 만들기
 

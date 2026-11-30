@@ -68,8 +68,11 @@ try {
         $open=New-Object Windows.Forms.Button
         $open.SetBounds(186,218,170,38);$open.Text='내 앱 원격으로 열기';$open.Enabled=$false
         $open.Add_Click({
-            $jar=Get-MmmClientJar $repoRoot
-            $arguments=@('-jar',$jar,"--server=$publicUrl")|ForEach-Object {ConvertTo-MmmArgument $_}
+            $launcher=Join-Path $repoRoot 'app\src\main\java\mmm\ClientLauncher.java'
+            $launchArgs=if(Test-Path -LiteralPath $launcher) {
+                @('--source','21',$launcher,$repoRoot,"--server=$publicUrl")
+            } else { @('-jar',(Get-MmmClientJar $repoRoot),"--server=$publicUrl") }
+            $arguments=$launchArgs|ForEach-Object {ConvertTo-MmmArgument $_}
             Start-Process -FilePath $java -ArgumentList ($arguments -join ' ') -WindowStyle Hidden | Out-Null
         });$form.Controls.Add($open)
         $close=New-Object Windows.Forms.Button

@@ -1484,6 +1484,12 @@ public final class MMM extends JFrame {
   }
 
   public static void main(String[] args) throws Exception {
+    try {
+      if (ClientLauncher.relaunchSource(args)) return;
+    } catch (Exception error) {
+      ClientLauncher.report(error);
+      return;
+    }
     if (args.length == 1 && args[0].equals("--emotion-palette")) {
       EmotionPalette.main(new String[0]);
       return;
