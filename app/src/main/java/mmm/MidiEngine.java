@@ -17,12 +17,14 @@ public final class MidiEngine implements AutoCloseable {
   public synchronized void open() {
     try {
       synth = MidiSystem.getSynthesizer();
-      synth.open();
+      boolean interactive = MidiOutput.open(synth);
       sequencer = MidiSystem.getSequencer(false);
       sequencer.open();
       router=new PlaybackRouter(synth.getReceiver());
       sequencer.getTransmitter().setReceiver(router);
       status = "MIDI 준비됨";
+      System.out.println("MMM_AUDIO provider=" + synth.getDeviceInfo().getName()
+          + " reportedLatencyUs=" + synth.getLatency() + " adaptiveQueue=" + (interactive ? "false" : "provider-default"));
     } catch (Exception e) {
       status = "MIDI 장치를 열 수 없음 · 화면 편집/저장은 가능";
       close();

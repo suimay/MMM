@@ -25,12 +25,19 @@ public final class ClientLauncher {
     }
   }
 
-  static boolean relaunchSource(String[] args) throws Exception {
+  static boolean relaunchIfNeeded(String[] args) throws Exception {
     Path location = Path.of(ClientLauncher.class.getProtectionDomain()
         .getCodeSource().getLocation().toURI());
     Path root = sourceRoot(location);
-    if (root == null) return false;
-    launch(root, args);
+    if (root != null) { launch(root, args); return true; }
+    Module desktop = ModuleLayer.boot().findModule("java.desktop").orElseThrow();
+    if (!desktop.getPackages().contains("com.sun.media.sound")
+        || desktop.isExported("com.sun.media.sound", ClientLauncher.class.getModule())) return false;
+    // Packaged JARs and IDE launches need the same per-instance audio configuration.
+    // Adding the export here preserves the existing Mac/Windows launch scripts.
+    List<String> entry = Files.isRegularFile(location) ? List.of("-jar", location.toString())
+        : List.of("-cp", System.getProperty("java.class.path"), "mmm.MMM");
+    start(entry, Path.of(System.getProperty("user.home"), ".mmm", "logs", "client-startup"), args);
     return true;
   }
 
@@ -55,11 +62,20 @@ public final class ClientLauncher {
   static Process launch(Path root, String[] args) throws Exception {
     root = root.toAbsolutePath().normalize();
     Path jar = snapshot(root, resolve(root));
+    return start(List.of("-jar", jar.toString()), root.resolve("app/build/client-runtime/logs"), args);
+  }
+
+  private static Process start(List<String> entry, Path logs, String[] args) throws IOException {
     Path bin = Path.of(System.getProperty("java.home"), "bin");
-    Path java = bin.resolve(System.getProperty("os.name").startsWith("Windows") ? "javaw.exe" : "java");
-    List<String> command = new ArrayList<>(List.of(java.toString(), "-jar", jar.toString()));
+    Path javaExecutable = bin.resolve(System.getProperty("os.name").startsWith("Windows") ? "javaw.exe" : "java");
+    List<String> command = new ArrayList<>(List.of(javaExecutable.toString()));
+    // Retain explicit data-location, font and audio properties when adding the module option.
+    for (String option : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())
+      if (option.startsWith("-D") && !option.startsWith("-Djdk.internal.")) command.add(option);
+    if (ModuleLayer.boot().findModule("java.desktop").orElseThrow().getPackages().contains("com.sun.media.sound"))
+      command.add("--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED");
+    command.addAll(entry);
     command.addAll(Arrays.asList(args));
-    Path logs = root.resolve("app/build/client-runtime/logs");
     Files.createDirectories(logs);
     Path log = Files.createTempFile(logs, "client-", ".log");
     return new ProcessBuilder(command).redirectErrorStream(true)
