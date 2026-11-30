@@ -90,6 +90,7 @@ public final class WavExport {
       throw new IOException("신디사이저를 열 수 없어요.", failed.getCause());
     }
     try {
+      SoundLibrary.apply(synth); // same recorded instruments as playback in the app
       Receiver receiver = synth.getReceiver();
       List<MidiEvent> events = new ArrayList<>();
       for (Track track : sequence.getTracks())
