@@ -21,7 +21,7 @@ public final class SoundShape {
     return Timbre.KEYS;
   }
 
-  /** Soft colours echo instrument materials; each note keeps one unshaded fill. */
+  /** Each instrument keeps one quiet hue family, including its reflected light. */
   private static Color tone(int program) {
     return switch (timbre(program)) {
       case KEYS -> new Color(0xC5CDD6);   // Pearl/silver grey from the keyboard's neutral keys.
@@ -52,19 +52,73 @@ public final class SoundShape {
                            boolean readonly, int program) {
     Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
     if (b.isEmpty()) { g.dispose(); return; }
-    Color fill=tone(program);
-    g.setColor(fill);g.fill(shape);
-    // Keep individual chord tones readable where two solid fills overlap.
-    g.setStroke(new BasicStroke(.85f));g.setColor(fill.darker());g.draw(shape);
-    if(sounding){
-      g.setStroke(new BasicStroke(1.6f));g.setColor(Theme.ACCENT_INK);g.draw(shape);
+    Color tint=tone(program);
+    float detail=(float)Math.max(.25,Math.min(1,Math.min(b.getWidth()/24,b.getHeight()/20)));
+    // A close, quiet shadow grounds the membrane without extending its hit area.
+    Graphics2D shadow=(Graphics2D)g.create();
+    shadow.translate(0,1.8*detail);
+    for(int i=4;i>=1;i--){
+      shadow.setStroke(new BasicStroke(i*1.5f*detail,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+      shadow.setColor(alpha(mix(tint,Theme.INK,.25),6));shadow.draw(shape);
     }
-    // State outlines are flat; they do not simulate a bevel or a light source.
+    shadow.dispose();
+    if(selected||sounding){
+      // All glow is confined to a few pixels around the existing contour.
+      for(int i=6;i>=1;i--){
+        g.setStroke(new BasicStroke((1.5f+i*1.5f)*detail,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.setColor(alpha(mix(tint,Color.WHITE,.38),sounding?24:18));g.draw(shape);
+      }
+    }
+    // Continuous frosted face: no rainbow, separate colour clouds or reflection stripe.
+    g.setPaint(new LinearGradientPaint(
+        new Point2D.Double(b.getCenterX(),b.getY()),new Point2D.Double(b.getCenterX(),b.getMaxY()),
+        new float[]{0,.42f,.72f,1},
+        new Color[]{alpha(mix(tint,Color.WHITE,.68),230),alpha(mix(tint,Color.WHITE,.24),211),
+          alpha(mix(tint,Color.WHITE,.34),219),alpha(mix(tint,Color.WHITE,.70),240)}));
+    g.fill(shape);
+    // The light follows the rounded edge; the centre stays broad and calm.
+    Graphics2D face=(Graphics2D)g.create();face.clip(shape);
+    AffineTransform light=new AffineTransform();light.translate(b.getX(),b.getY());
+    light.scale(b.getWidth(),b.getHeight());
+    face.setPaint(new RadialGradientPaint(new Point2D.Double(.10,.08),.92f,
+        new Point2D.Double(.10,.08),new float[]{0,.46f,1},
+        new Color[]{new Color(255,255,255,65),new Color(255,255,255,18),new Color(255,255,255,0)},
+        MultipleGradientPaint.CycleMethod.NO_CYCLE,MultipleGradientPaint.ColorSpaceType.SRGB,light));
+    face.fill(shape);
+    face.setStroke(new BasicStroke(3.2f*detail));
+    face.setPaint(new GradientPaint((float)b.getX(),(float)b.getY(),new Color(255,255,255,175),
+        (float)b.getMaxX(),(float)b.getMaxY(),alpha(mix(tint,Color.WHITE,.52),35)));
+    face.draw(shape);face.dispose();
+    // A subdued underlying boundary keeps overlapping chord tones separate.
+    g.setStroke(new BasicStroke(.75f));
+    g.setPaint(new GradientPaint((float)b.getX(),(float)b.getY(),alpha(mix(tint,Color.WHITE,.9),210),
+        (float)b.getMaxX(),(float)b.getMaxY(),alpha(mix(tint,Theme.INK,.26),150)));
+    g.draw(shape);
+    g.setStroke(new BasicStroke((sounding?1.7f:selected?1.4f:.9f)*detail));
+    g.setPaint(new LinearGradientPaint(new Point2D.Double(b.getX(),b.getY()),
+        new Point2D.Double(b.getMaxX(),b.getMaxY()),new float[]{0,.32f,.68f,1},
+        new Color[]{new Color(255,255,255,250),alpha(mix(tint,Color.WHITE,.74),selected||sounding?245:100),
+          alpha(mix(tint,Color.WHITE,.90),selected||sounding?250:170),new Color(255,255,255,245)}));
+    g.draw(shape);
     if(selected){
-      g.setStroke(new BasicStroke(4f));g.setColor(Theme.HIGHLIGHT);g.draw(shape);
-      g.setStroke(new BasicStroke(1.7f));g.setColor(Theme.INK);g.draw(shape);
+      // A second fine contour remains recognizable even while this note is sounding.
+      Graphics2D selection=(Graphics2D)g.create();selection.clip(shape);
+      selection.setStroke(new BasicStroke(4.6f*detail));
+      selection.setPaint(new GradientPaint((float)b.getCenterX(),(float)b.getY(),
+          alpha(mix(tint,Theme.ACCENT_INK,.30),55),(float)b.getCenterX(),(float)b.getMaxY(),
+          alpha(mix(tint,Theme.ACCENT_INK,.30),195)));selection.draw(shape);
+      selection.setStroke(new BasicStroke(2.8f*detail));
+      selection.setColor(new Color(255,255,255,245));selection.draw(shape);selection.dispose();
     }
     g.dispose();
+  }
+  private static Color mix(Color a,Color b,double amount) {
+    return new Color((int)Math.round(a.getRed()+(b.getRed()-a.getRed())*amount),
+        (int)Math.round(a.getGreen()+(b.getGreen()-a.getGreen())*amount),
+        (int)Math.round(a.getBlue()+(b.getBlue()-a.getBlue())*amount));
+  }
+  private static Color alpha(Color colour,int opacity) {
+    return new Color(colour.getRed(),colour.getGreen(),colour.getBlue(),opacity);
   }
   public static void paintLive(Graphics2D g,Shape shape) { paint(g,shape,false,true,false); }
   public static void paintLive(Graphics2D g,Shape shape,int program) { paint(g,shape,false,true,false,program); }
