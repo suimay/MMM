@@ -14,10 +14,43 @@ import javax.swing.*;
  * violin first position G3–B5).
  */
 public final class InstrumentView extends JComponent {
-  public static final int ELECTRIC_PIANO = 4, VIOLIN = 40, TRUMPET = 56, FLUTE = 73, SYNTH = 81;
+  public static final int VIOLIN = 40, TRUMPET = 56, FLUTE = 73, HARP = 46, CONTRABASS = 43;
 
   public static boolean supports(int program) {
-    return program == ELECTRIC_PIANO || program == VIOLIN || program == TRUMPET || program == FLUTE || program == SYNTH;
+    return program == VIOLIN || program == TRUMPET || program == FLUTE || program == HARP || program == CONTRABASS;
+  }
+
+  // ---- harp --------------------------------------------------------------------------------
+  public static final int HARP_LOW = 48, HARP_HIGH = 84; // drawn strings C3–C6 (a concert harp reaches further)
+  private static final int[] NATURAL = {0, 0, 2, 2, 4, 5, 5, 7, 7, 9, 9, 11};
+  private static final String[] LETTER = {"C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"};
+
+  /** The natural string a pitch is played on; sharps use the string below with its pedal down. */
+  public static int harpString(int pitch) { return pitch - Math.floorMod(pitch, 12) + NATURAL[Math.floorMod(pitch, 12)]; }
+
+  /** Pedal for a pitch: "" for natural, otherwise the letter whose pedal goes to sharp. */
+  public static String harpPedal(int pitch) {
+    int pc = Math.floorMod(pitch, 12);
+    return NATURAL[pc] == pc ? "" : LETTER[pc];
+  }
+
+  /** C strings are red and F strings dark blue on concert and lever harps; the rest are plain. */
+  public static Color harpStringColor(int naturalPitch) {
+    int pc = Math.floorMod(naturalPitch, 12);
+    return pc == 0 ? new Color(200, 44, 40) : pc == 5 ? new Color(36, 50, 120) : new Color(178, 164, 136);
+  }
+
+  // ---- contrabass --------------------------------------------------------------------------
+  public static final int[] BASS_STRINGS = {28, 33, 38, 43}; // E1 A1 D2 G2
+  private static final String[] BASS_NAMES = {"E", "A", "D", "G"};
+
+  /** {string, semitones above open}: the highest string reaching the note within four semitones (G up to seven). */
+  public static int[] contrabassPlace(int pitch) {
+    for (int s = BASS_STRINGS.length - 1; s >= 0; s--) {
+      int offset = pitch - BASS_STRINGS[s];
+      if (offset >= 0 && (offset <= 4 || (s == 3 && offset <= 7))) return new int[] {s, offset};
+    }
+    return null;
   }
 
   // ---- flute -------------------------------------------------------------------------------
@@ -134,8 +167,8 @@ public final class InstrumentView extends JComponent {
       case FLUTE -> "음을 누르면 플루트 운지가 보여요";
       case TRUMPET -> "음을 누르면 눌러야 할 밸브가 보여요";
       case VIOLIN -> "음을 누르면 줄과 손가락 위치가 보여요";
-      case ELECTRIC_PIANO -> "해머가 금속 막대(톤바)를 때려 소리가 나요";
-      default -> "건반을 누르면 화면에 음과 파형이 보여요";
+      case HARP -> "음을 누르면 뜯는 줄과 페달이 보여요 · 빨간 줄 = C, 파란 줄 = F";
+      default -> "음을 누르면 줄과 자리가 보여요 · 악보는 실제 소리보다 한 옥타브 높게 적어요";
     };
     String name = NoteCanvas.noteName(pitch);
     return switch (program) {
@@ -155,8 +188,16 @@ public final class InstrumentView extends JComponent {
         yield place == null ? name + " · 1포지션(G3–B5) 밖의 음이에요"
             : name + " · " + VIOLIN_NAMES[place[0]] + "줄 " + violinFinger(place[1]) + (place[1] == 0 ? "" : " 손가락");
       }
-      case ELECTRIC_PIANO -> name + " · 해머가 톤바를 때리고 픽업이 진동을 전기 신호로 바꿔요";
-      default -> name + " · 톱니파 리드 · 필터를 거쳐 나오는 소리";
+      case HARP -> {
+        if (pitch < HARP_LOW || pitch > HARP_HIGH + 1) yield name + " · 그림의 줄(C3–C6) 밖이에요 · 실제 하프는 더 넓어요";
+        String pedal = harpPedal(pitch);
+        yield name + " · " + NoteCanvas.noteName(harpString(pitch)) + " 줄" + (pedal.isEmpty() ? "" : " · " + pedal + " 페달을 내려 반음 올림(#)");
+      }
+      default -> {
+        int[] place = contrabassPlace(pitch);
+        yield place == null ? name + " · 콘트라베이스 낮은 자리(E1–D3) 밖이에요"
+            : name + " · " + BASS_NAMES[place[0]] + "줄 " + (place[1] == 0 ? "개방현" : "너트에서 반음 " + place[1] + "칸") + " · 악보에는 한 옥타브 위 " + NoteCanvas.noteName(pitch + 12);
+      }
     };
   }
 
@@ -191,8 +232,8 @@ public final class InstrumentView extends JComponent {
       case FLUTE -> drawFlute(g, area);
       case TRUMPET -> drawTrumpet(g, area);
       case VIOLIN -> drawViolin(g, area);
-      case ELECTRIC_PIANO -> drawElectricPiano(g, area);
-      default -> drawSynth(g, area);
+      case HARP -> drawHarp(g, area);
+      default -> drawContrabass(g, area);
     }
     g.setColor(Theme.INK);
     g.setFont(Theme.font(13, true));
@@ -330,6 +371,23 @@ public final class InstrumentView extends JComponent {
     g.draw(new Arc2D.Double(fx + 30, top + 2, 20, (bottom - top) / 2.0, 270, 180, Arc2D.OPEN));
     g.setColor(new Color(236, 214, 176));
     g.fill(new Rectangle2D.Double(fx + 14, top - 2, 7, bottom - top + 4)); // bridge
+    // chin rest and tailpiece (black), scroll and pegs at the far left
+    g.setColor(new Color(26, 24, 22));
+    double tm = (top + bottom) / 2;
+    Path2D tail = new Path2D.Double(); // tailpiece: narrow at the end pin, wide at the bridge side
+    tail.moveTo(fx + 34, tm - (bottom - top) * 0.36);
+    tail.lineTo(fx + 34 + bw * 0.22, tm - 7);
+    tail.lineTo(fx + 34 + bw * 0.22, tm + 7);
+    tail.lineTo(fx + 34, tm + (bottom - top) * 0.36);
+    tail.closePath();
+    g.fill(tail);
+    g.fill(new Ellipse2D.Double(bx + bw * 0.86, tm + (bottom - top) * 0.18, bw * 0.12, (bottom - top) * 0.34)); // chin rest
+    g.setColor(new Color(150, 70, 30));
+    g.fill(new Ellipse2D.Double(a.x + 2, (top + bottom) / 2 - 12, 24, 24));
+    g.setColor(new Color(110, 48, 20));
+    g.draw(new Arc2D.Double(a.x + 7, (top + bottom) / 2 - 7, 14, 14, 0, 270, Arc2D.OPEN));
+    g.setColor(new Color(26, 24, 22));
+    for (int i = 0; i < 4; i++) g.fill(new RoundRectangle2D.Double(a.x + 26 + (i % 2) * 2, top - 8 + i * (bottom - top) / 3.0, 8, 14, 4, 4));
     // fingerboard
     g.setColor(new Color(28, 24, 22));
     g.fill(new RoundRectangle2D.Double(nut - 6, top - 6, end - nut + 30, bottom - top + 12, 10, 10));
@@ -377,78 +435,128 @@ public final class InstrumentView extends JComponent {
     }
   }
 
-  private void drawElectricPiano(Graphics2D g, Rectangle a) {
-    // the tine action: hammers strike metal tines; a pickup turns the vibration into a signal
-    int tines = 24, base = 48;
-    double step = a.width / (double) tines;
-    g.setColor(new Color(40, 36, 34));
-    g.fill(new RoundRectangle2D.Double(a.x, a.y, a.width, a.height - 6, 12, 12));
-    for (int i = 0; i < tines; i++) {
-      int p = base + i;
-      boolean on = pitch >= 0 && Math.floorMod(pitch - base, tines) == i;
-      double x = a.x + step * i + step / 2, len = a.height * (0.75 - 0.4 * i / tines);
-      g.setColor(new Color(90, 86, 82));
-      g.fill(new Rectangle2D.Double(x - 3, a.y + 10, 6, 14)); // tone bar
-      g.setStroke(new BasicStroke(on ? 3f : 2f));
-      g.setColor(on ? Theme.ACCENT_LIGHT : new Color(200, 200, 204));
+  private void drawHarp(Graphics2D g, Rectangle a) {
+    int strings = 0;
+    for (int p = HARP_LOW; p <= HARP_HIGH; p++) if (NATURAL[p % 12] == p % 12) strings++;
+    double left = a.x + 60, right = a.x + a.width - 120, step = (right - left) / (strings - 1);
+    double top = a.y + 6, base = a.y + a.height - 8;
+    Color wood = new Color(132, 46, 38), woodLight = new Color(176, 80, 60);
+    double rise = (base - top) * 0.55; // the sound board climbs toward the short treble strings
+    // sound board: diagonal from the column foot up toward the neck end
+    g.setPaint(new GradientPaint((float) left, (float) base, new Color(222, 196, 150), (float) right, (float) (base - rise), new Color(190, 154, 100)));
+    Path2D board = new Path2D.Double();
+    board.moveTo(a.x + 30, base + 6);
+    board.lineTo(right + 30, base - rise - 6);
+    board.lineTo(right + 30, base - rise + 8);
+    board.lineTo(a.x + 30, base + 18);
+    board.closePath();
+    g.fill(board);
+    // column beside the long bass strings, neck curving over the string tops
+    g.setPaint(new GradientPaint((float) (a.x + 20), 0, woodLight, (float) (a.x + 44), 0, wood));
+    g.fill(new RoundRectangle2D.Double(a.x + 22, top - 4, 22, base - top + 22, 10, 10));
+    Path2D neck = new Path2D.Double();
+    neck.moveTo(a.x + 34, top);
+    neck.curveTo(left + (right - left) * 0.35, top - 6, left + (right - left) * 0.65, top + 26, right + 30, base - rise - 40);
+    g.setStroke(new BasicStroke(10, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.setColor(wood);
+    g.draw(neck);
+    int index = 0;
+    int played = pitch < 0 ? -1 : harpString(pitch);
+    for (int p = HARP_LOW; p <= HARP_HIGH; p++) {
+      if (NATURAL[p % 12] != p % 12) continue;
+      double t = index / (double) (strings - 1);
+      double x = left + index * step; // low, long strings next to the column; short treble strings toward the neck end
+      double yTop = top + 6 + t * t * ((base - rise - 40) - top) * 0.9, yBottom = base + 4 - t * rise;
+      boolean on = p == played && held.contains(pitch);
+      g.setStroke(new BasicStroke(on ? 3.2f : 2.2f + (p < 60 ? 0.8f : 0f)));
+      g.setColor(on ? Theme.ACCENT_DEEP : harpStringColor(p));
       if (on) {
-        for (int k = -1; k <= 1; k += 2) g.draw(new Line2D.Double(x, a.y + 24, x + k * 3, a.y + 24 + len));
-      } else g.draw(new Line2D.Double(x, a.y + 24, x, a.y + 24 + len));
-      g.setColor(on ? Theme.ACCENT_DEEP : new Color(120, 116, 110));
-      g.fill(new RoundRectangle2D.Double(x - 5, a.y + a.height - 24 - (on ? 10 : 0), 10, 14, 4, 4)); // hammer
+        Path2D wave = new Path2D.Double();
+        wave.moveTo(x, yTop);
+        wave.quadTo(x + 6, (yTop + yBottom) / 2, x, yBottom);
+        wave.moveTo(x, yTop);
+        wave.quadTo(x - 6, (yTop + yBottom) / 2, x, yBottom);
+        g.draw(wave);
+      } else g.draw(new Line2D.Double(x, yTop, x, yBottom));
       if (p % 12 == 0) {
-        g.setColor(new Color(170, 166, 160));
-        g.setFont(Theme.font(10, false));
-        g.drawString(NoteCanvas.noteName(p), (float) (x - 8), (float) (a.y + a.height - 28));
+        g.setFont(Theme.font(9, true));
+        g.setColor(Theme.MUTED);
+        g.drawString(NoteCanvas.noteName(p), (float) (x - 8), (float) (yBottom + 16));
       }
+      index++;
     }
-    g.setColor(new Color(190, 60, 46));
-    g.fill(new Rectangle2D.Double(a.x + 6, a.y + a.height * 0.55, a.width - 12, 4)); // pickup rail
+    // pedals: left foot D C B, right foot E F G A; the moved pedal is shown pressed down
+    String moved = pitch < 0 ? "" : harpPedal(pitch);
+    String[] pedals = {"D", "C", "B", "E", "F", "G", "A"};
+    double px = a.x + a.width - 108;
+    g.setFont(Theme.font(10, true));
+    for (int i = 0; i < pedals.length; i++) {
+      double x = px + i * 15 + (i >= 3 ? 6 : 0);
+      boolean down = pedals[i].equals(moved);
+      g.setColor(down ? Theme.ACCENT_DEEP : new Color(170, 150, 110));
+      g.fill(new RoundRectangle2D.Double(x, base - 30 + (down ? 14 : 0), 10, 16, 4, 4));
+      g.setColor(Theme.MUTED);
+      g.drawString(pedals[i], (float) (x + 1), (float) (base - 36));
+    }
   }
 
-  private void drawSynth(Graphics2D g, Rectangle a) {
-    g.setPaint(new GradientPaint(0, a.y, new Color(48, 50, 56), 0, a.y + a.height, new Color(24, 25, 28)));
-    g.fill(new RoundRectangle2D.Double(a.x, a.y, a.width, a.height - 6, 14, 14));
-    // pitch and mod wheels
-    for (int i = 0; i < 2; i++) {
-      double x = a.x + 14 + i * 30;
-      g.setColor(new Color(12, 12, 14));
-      g.fill(new RoundRectangle2D.Double(x, a.y + 14, 20, a.height - 34, 8, 8));
-      g.setColor(new Color(90, 92, 98));
-      g.fill(new RoundRectangle2D.Double(x + 3, a.y + 20 + (i == 0 && !held.isEmpty() ? 6 : 14), 14, 22, 6, 6));
+  private void drawContrabass(Graphics2D g, Rectangle a) {
+    int[] place = pitch < 0 ? null : contrabassPlace(pitch);
+    double nut = a.x + 46, end = a.x + a.width * 0.60, top = a.y + 10, bottom = a.y + a.height - 6;
+    double bx = end - 16, bw = a.x + a.width - bx - 4, bodyTop = top - 12, bodyH = bottom - top + 24, mid = bodyTop + bodyH / 2;
+    Area body = new Area(new Ellipse2D.Double(bx, bodyTop + bodyH * 0.08, bw * 0.48, bodyH * 0.84));
+    body.add(new Area(new Ellipse2D.Double(bx + bw * 0.40, bodyTop, bw * 0.60, bodyH)));
+    body.add(new Area(new Rectangle2D.Double(bx + bw * 0.2, mid - bodyH * 0.30, bw * 0.5, bodyH * 0.6)));
+    body.subtract(new Area(new Ellipse2D.Double(bx + bw * 0.34, bodyTop - bodyH * 0.1, bw * 0.14, bodyH * 0.26)));
+    body.subtract(new Area(new Ellipse2D.Double(bx + bw * 0.34, bodyTop + bodyH * 0.84, bw * 0.14, bodyH * 0.26)));
+    g.setPaint(new GradientPaint((float) bx, (float) top, new Color(186, 120, 62), (float) (bx + bw), (float) bottom, new Color(110, 58, 26)));
+    g.fill(body);
+    g.setColor(new Color(70, 34, 12));
+    g.setStroke(new BasicStroke(1.5f));
+    g.draw(body);
+    double fx = bx + bw * 0.56;
+    g.setStroke(new BasicStroke(3f));
+    g.draw(new Arc2D.Double(fx - 14, top, 22, (bottom - top) * 0.55, 90, 180, Arc2D.OPEN));
+    g.draw(new Arc2D.Double(fx + 34, top, 22, (bottom - top) * 0.55, 270, 180, Arc2D.OPEN));
+    g.setColor(new Color(230, 206, 160));
+    g.fill(new Rectangle2D.Double(fx + 16, top - 2, 8, bottom - top + 4));
+    // scroll and tuning machines on the left
+    g.setColor(new Color(110, 58, 26));
+    g.fill(new Ellipse2D.Double(a.x + 2, mid - 14, 28, 28));
+    g.setColor(new Color(200, 170, 90));
+    for (int i = 0; i < 4; i++) g.fill(new Ellipse2D.Double(a.x + 30 + (i % 2) * 6, top - 4 + i * (bottom - top) / 3.0, 9, 9));
+    g.setColor(new Color(24, 22, 20));
+    g.fill(new RoundRectangle2D.Double(nut - 6, top - 6, end - nut + 34, bottom - top + 12, 10, 10));
+    g.setColor(new Color(230, 222, 204));
+    g.fill(new Rectangle2D.Double(nut - 4, top - 6, 5, bottom - top + 12));
+    double semitone = (end - nut) / 8.5;
+    for (int s = 0; s < 4; s++) {
+      double y = bottom - s * (bottom - top) / 3.0;
+      boolean on = place != null && place[0] == s;
+      g.setStroke(new BasicStroke(on ? 3.4f : 2.6f - s * 0.3f));
+      g.setColor(on ? Theme.ACCENT_LIGHT : new Color(196, 190, 176));
+      g.draw(new Line2D.Double(nut - 20, y, fx + 46, y));
+      g.setFont(Theme.font(11, true));
+      g.setColor(Theme.MUTED);
+      g.drawString(BASS_NAMES[s], (float) (nut - 30), (float) (y + 4));
     }
-    // screen with note and sawtooth wave
-    double sx = a.x + 84, sw = a.width * 0.34, sy = a.y + 14, sh = a.height - 34;
-    g.setColor(new Color(16, 40, 36));
-    g.fill(new RoundRectangle2D.Double(sx, sy, sw, sh, 8, 8));
-    g.setColor(new Color(120, 240, 200));
-    g.setFont(Theme.font(20, true));
-    g.drawString(pitch < 0 ? "SAW LEAD" : NoteCanvas.noteName(pitch), (float) (sx + 12), (float) (sy + 28));
-    Path2D saw = new Path2D.Double();
-    int cycles = pitch < 0 ? 3 : 2 + Math.floorMod(pitch, 12) / 2;
-    double baseY = sy + sh - 10, amp = sh * 0.38, cw = (sw - 24) / cycles;
-    saw.moveTo(sx + 12, baseY);
-    for (int c = 0; c < cycles; c++) {
-      saw.lineTo(sx + 12 + cw * (c + 1), baseY - amp);
-      saw.lineTo(sx + 12 + cw * (c + 1), baseY);
-    }
-    g.setStroke(new BasicStroke(held.isEmpty() ? 1.4f : 2.4f));
-    g.draw(saw);
-    // knobs
-    String[] names = {"CUTOFF", "RESO", "ATTACK", "RELEASE", "VOLUME"};
-    double kx = sx + sw + 30, kstep = (a.x + a.width - kx - 10) / names.length;
-    for (int i = 0; i < names.length; i++) {
-      double cx = kx + kstep * i + kstep / 2, cy = a.y + a.height / 2.0 - 8;
-      g.setColor(new Color(70, 72, 78));
-      g.fill(new Ellipse2D.Double(cx - 17, cy - 17, 34, 34));
-      double angle = Math.toRadians(-130 + 50 * i + (held.isEmpty() ? 0 : 20));
-      g.setColor(Theme.ACCENT_LIGHT);
-      g.setStroke(new BasicStroke(3f));
-      g.draw(new Line2D.Double(cx, cy, cx + Math.sin(angle) * 13, cy - Math.cos(angle) * 13));
-      g.setFont(Theme.font(9, true));
-      g.setColor(new Color(190, 192, 198));
-      FontMetrics m = g.getFontMetrics();
-      g.drawString(names[i], (float) (cx - m.stringWidth(names[i]) / 2.0), (float) (cy + 32));
+    if (place != null) {
+      double y = bottom - place[0] * (bottom - top) / 3.0;
+      g.setStroke(new BasicStroke(3.4f));
+      g.setColor(new Color(110, 72, 40));
+      g.draw(new Line2D.Double(fx - 60, y - 34, fx + 4, y + 30));
+      if (place[1] > 0) {
+        double x = nut + place[1] * semitone;
+        g.setColor(Theme.ACCENT_DEEP);
+        g.fill(new Ellipse2D.Double(x - 11, y - 11, 22, 22));
+        g.setColor(Color.WHITE);
+        g.setFont(Theme.font(12, true));
+        g.drawString(Integer.toString(place[1]), (float) (x - 4), (float) (y + 5));
+      } else {
+        g.setColor(Theme.ACCENT_DEEP);
+        g.setStroke(new BasicStroke(2f));
+        g.draw(new Ellipse2D.Double(nut - 22, y - 8, 16, 16));
+      }
     }
   }
 }
