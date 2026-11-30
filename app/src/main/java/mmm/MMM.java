@@ -1092,7 +1092,7 @@ public final class MMM extends JFrame {
                 + " · "
                 + draft.date()
                 + " · "
-                + INSTRUMENT_NAMES[instrumentIndex(draft.instrument())]));
+                + ArtAssets.instrumentName(draft.instrument())));
     confirm.add(
         new JLabel(
             "음 "

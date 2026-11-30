@@ -20,6 +20,8 @@ public final class HelpPanel extends JPanel {
   };
   private final MMM app;
   private int topic, instrument;
+  /** The practice area's four playing surfaces, in card order: keys, bass, guitar, drums. */
+  static final int[] PRACTICE = {0, 33, 24, Model.DRUMS};
   private final JPanel pages = new JPanel(new CardLayout());
   private final List<JToggleButton> topics = new ArrayList<>();
   private final JButton previous = Theme.button("‹ 이전", () -> showTopic(topic - 1));
@@ -178,7 +180,7 @@ public final class HelpPanel extends JPanel {
     ButtonGroup group = new ButtonGroup();
     for (int i = 0; i < 4; i++) { // the practice area has the four playing surfaces
       int selected = i;
-      JToggleButton b = new JToggleButton(MMM.INSTRUMENT_NAMES[i], ArtAssets.instrument(MMM.PROGRAMS[i], 22));
+      JToggleButton b = new JToggleButton(ArtAssets.instrumentName(PRACTICE[i]), ArtAssets.instrument(PRACTICE[i], 22));
       b.setSelected(i == 0); group.add(b); choices.add(b);
       b.addActionListener(e -> { stopPractice(); instrument = selected; ((CardLayout)instruments.getLayout()).show(instruments, Integer.toString(selected)); });
     }
@@ -280,7 +282,7 @@ public final class HelpPanel extends JPanel {
 
   private void press(int[] notes) {
     if (app.midi.playing() || app.midi.paused()) app.midi.stop();
-    for (int note : notes) app.midi.on(note, MMM.PROGRAMS[instrument], 85);
+    for (int note : notes) app.midi.on(note, PRACTICE[instrument], 85);
   }
 
   void stopPractice() {

@@ -35,12 +35,19 @@ public final class VoiceSurface extends MelodicSurface {
     });
     motion = new javax.swing.Timer(16, e -> {
       float target = playing() ? 1f : 0f;
+      if (target == 0f && open == 0f) { // settled: stop drawing frames until the next note
+        ((javax.swing.Timer) e.getSource()).stop();
+        repaint();
+        return;
+      }
       open += (target - open) * (target > open ? 0.45f : 0.22f);
       if (Math.abs(target - open) < 0.002f) open = target;
       if (playing()) phase = (phase + 0.016f) % 1f;
       repaint();
     });
   }
+
+  private void wake() { if (isDisplayable() && !motion.isRunning()) motion.start(); }
 
   // The animation runs only while the singer is on screen, so a hidden one never keeps the app alive.
   @Override public void addNotify() { super.addNotify(); motion.start(); }
@@ -77,7 +84,7 @@ public final class VoiceSurface extends MelodicSurface {
       return true;
     }
     boolean played = super.keyDown(code);
-    if (played) attack = System.nanoTime();
+    if (played) { attack = System.nanoTime(); wake(); }
     return played;
   }
 
@@ -110,6 +117,7 @@ public final class VoiceSurface extends MelodicSurface {
     if (!l.contains(point)) return -1;
     for (int i = 0; i < 13; i++) if (rung(i, l).contains(point)) {
       attack = System.nanoTime();
+      wake();
       return base + i;
     }
     return -1;

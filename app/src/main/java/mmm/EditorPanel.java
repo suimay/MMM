@@ -949,7 +949,12 @@ public final class EditorPanel extends JPanel {
   public void stop() {
     waiting = false;
     long end=captureTicks();for (int p : new ArrayList<>(active.keySet())) release(p,end);
-    boolean wasHeld=heldSession;heldSession=false;activeVelocity.clear();if(wasHeld)resetCursor();
+    boolean wasHeld=heldSession;heldSession=false;activeVelocity.clear();
+    if(wasHeld){
+      // Ending a held take only moves the cursor; fold that into the last step so undo removes the note itself.
+      resetCursor();
+      if(lastState!=null){State moved=new State(lastState.notes(),lastState.rests(),lastState.expressions(),lastState.memo(),lastState.bpm(),lastState.instrument(),cursor);if(moved.equals(state()))lastState=moved;}
+    }
     recording = false;
     if (piano != null) piano.releaseAll();
     if(bass!=null)bass.releaseAll();if(guitar!=null)guitar.releaseAll();if(drums!=null)drums.releaseAll();
