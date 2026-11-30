@@ -33,6 +33,43 @@ public final class MMM extends JFrame {
     return 0;
   }
 
+  // My instrument per 함께 곡, kept on this computer next to the other app data.
+  private final java.util.Properties myInstruments = new java.util.Properties();
+  private boolean myInstrumentsLoaded;
+
+  private java.nio.file.Path myInstrumentFile() { return dataPath.resolve("song-instruments.properties"); }
+
+  /** The instrument this user plays in the song: their own choice, else the song's default. */
+  public int myInstrument(Song song) {
+    if (!myInstrumentsLoaded) {
+      myInstrumentsLoaded = true;
+      try (java.io.InputStream in = java.nio.file.Files.newInputStream(myInstrumentFile())) {
+        myInstruments.load(in);
+      } catch (java.io.IOException ignored) {
+        // nothing saved yet
+      }
+    }
+    String saved = myInstruments.getProperty(service.user() + "|" + song.id());
+    if (saved != null) {
+      try {
+        return Integer.parseInt(saved);
+      } catch (NumberFormatException ignored) {
+        // fall back to the song's instrument
+      }
+    }
+    return song.instrument();
+  }
+
+  public void setMyInstrument(Song song, int program) {
+    myInstrument(song);
+    myInstruments.setProperty(service.user() + "|" + song.id(), Integer.toString(program));
+    try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(myInstrumentFile())) {
+      myInstruments.store(out, "내 악기 · 함께 곡별");
+    } catch (java.io.IOException ignored) {
+      // the choice still applies until the app closes
+    }
+  }
+
   public final MusicService service;
   public final MidiEngine midi = new MidiEngine();
   public Settings settings = new Settings(80, 0, true);
@@ -728,7 +765,8 @@ public final class MMM extends JFrame {
           tabs.addChangeListener(e->libraryTab=tabs.getSelectedIndex());
           JPanel libraryActions = Theme.row(
               Theme.secondary("새 곡 만들기", this::createDialog),
-              Theme.button("초대 코드로 참여", () -> inviteDialog(null)));
+              Theme.button("초대 코드로 참여", () -> inviteDialog(null)),
+              Theme.button("곡 삭제", () -> chooseSongToDelete(songs)));
           libraryActions.setName("library-actions");
           JPanel libraryTop = new JPanel(new BorderLayout());
           libraryTop.setBorder(new EmptyBorder(0, 0, 8, 0));
@@ -853,7 +891,13 @@ public final class MMM extends JFrame {
   }
 
   void joinSharedSong(String code) {
+    joinSharedSong(code, -1);
+  }
+
+  /** Joins with an invite code; a program of 0 or more becomes my instrument in that song. */
+  void joinSharedSong(String code, int program) {
     work(()->service.join(code),joined->{
+      if (program >= 0) setMyInstrument(joined, program);
       current=joined;
       week=Model.monday(service.today());
       selectedDay=service.today();selectedAuthor=service.user();libraryTab=1;
@@ -902,7 +946,7 @@ public final class MMM extends JFrame {
                 date,
                 0,
                 current.bpm(),
-                current.instrument(),
+                current.shared() ? myInstrument(current) : current.instrument(),
                 "",
                 List.of())
             : current.shared()
@@ -1101,6 +1145,49 @@ public final class MMM extends JFrame {
     else score();
   }
 
+  private void chooseSongToDelete(List<Song> songs) {
+    List<Song> mine = songs.stream().filter(x -> x.owner().equals(service.user())).toList();
+    if (mine.isEmpty()) {
+      JOptionPane.showMessageDialog(this, "내가 만든 곡이 없어요. 곡은 만든 사람만 삭제할 수 있어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    JComboBox<String> pick = new JComboBox<>(mine.stream().map(x -> (x.shared() ? "함께 곡 · " : "개인 곡 · ") + x.name()).toArray(String[]::new));
+    JPanel p = Theme.column();
+    p.add(new JLabel("삭제할 곡을 고르세요. 내가 만든 곡만 보여요."));
+    p.add(pick);
+    if (JOptionPane.showConfirmDialog(this, p, "D05 · 곡 삭제", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION)
+      deleteSongDialog(mine.get(pick.getSelectedIndex()));
+  }
+
+  private void deleteSongDialog(Song song) {
+    JPanel p = Theme.column();
+    p.add(new JLabel("‘" + song.name() + "’을(를) 삭제할까요?"));
+    p.add(Theme.muted(song.shared()
+        ? "모든 참여자의 소리 기록과 초대 코드가 함께 지워지고, 되돌릴 수 없어요."
+        : "이 곡의 모든 소리 기록이 지워지고, 되돌릴 수 없어요."));
+    p.add(Theme.muted("확인하려면 아래에 곡 이름을 그대로 입력하세요."));
+    JTextField confirm = new JTextField(24);
+    p.add(confirm);
+    Object[] options = {"취소", "삭제"};
+    int choice = JOptionPane.showOptionDialog(this, p, "D05 · 곡 삭제", JOptionPane.DEFAULT_OPTION,
+        JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+    if (choice != 1) return;
+    if (!confirm.getText().strip().equals(song.name().strip())) {
+      JOptionPane.showMessageDialog(this, "곡 이름이 달라서 삭제하지 않았어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    String id = song.id();
+    work(
+        () -> {
+          service.deleteSong(id);
+          return null;
+        },
+        v -> {
+          current = null;
+          library();
+        });
+  }
+
   private void manageSong() {
     Song expected = current;
     JPanel p =
@@ -1183,8 +1270,14 @@ public final class MMM extends JFrame {
               }
             });
     leave.setEnabled(!owner && current.shared());
-    p.add(
-        Theme.row(save, invite, leave, Theme.button("취소 · 주간으로", this::week)), BorderLayout.SOUTH);
+    JButton delete = Theme.button("곡 삭제", () -> deleteSongDialog(expected));
+    delete.setForeground(new Color(150, 52, 40));
+    delete.setVisible(owner);
+    delete.setToolTipText("이 곡과 모든 기록을 지워요. 되돌릴 수 없어요.");
+    JPanel actions = new JPanel(new BorderLayout());
+    actions.add(Theme.row(save, invite, leave, Theme.button("취소 · 주간으로", this::week)));
+    actions.add(Theme.row(delete), BorderLayout.EAST);
+    p.add(actions, BorderLayout.SOUTH);
     show("S10", p);
   }
 
@@ -1398,10 +1491,14 @@ public final class MMM extends JFrame {
     JPanel p = Theme.column();
     p.add(new JLabel(service.remote() ? "이 서버의 곡 소유자가 발급한 초대 코드를 입력하세요." : "소유자가 발급한 로컬 초대 코드를 입력하세요."));
     p.add(code);
+    JComboBox<String> myInst = new JComboBox<>(INSTRUMENT_NAMES);
+    selectInstrument(myInst, settings.instrument());
+    p.add(Theme.row(new JLabel("내 악기"), myInst));
+    p.add(Theme.muted("들어온 뒤에도 곡 화면에서 언제든 바꿀 수 있어요."));
     if (JOptionPane.showConfirmDialog(this, p, "D02 · 초대 참여", JOptionPane.OK_CANCEL_OPTION)
         == JOptionPane.OK_OPTION) {
       String value = code.getText().strip();
-      joinSharedSong(value);
+      joinSharedSong(value, instrumentProgram(myInst));
     }
   }
 

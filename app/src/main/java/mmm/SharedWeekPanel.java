@@ -79,6 +79,18 @@ public final class SharedWeekPanel extends JPanel {
     weekTools.add(recordActions);
     weekTools.add(Box.createHorizontalStrut(24));
     weekTools.add(weekNavigation);
+    weekTools.add(Box.createHorizontalStrut(24));
+    JComboBox<String> myInstrument = new JComboBox<>(MMM.INSTRUMENT_NAMES);
+    MMM.selectInstrument(myInstrument, app.myInstrument(song));
+    myInstrument.setName("my-instrument");
+    myInstrument.setToolTipText("이 곡에서 내가 연주할 악기예요. 새 기록부터 이 악기로 시작해요. 오늘 기록이 이미 있으면 편집 화면에서 바꿀 수 있어요.");
+    myInstrument.addActionListener(
+        e -> {
+          int program = MMM.instrumentProgram(myInstrument);
+          app.setMyInstrument(song, program);
+          status.setText("내 악기 · " + ArtAssets.instrumentName(program) + " · 새 기록부터 이 악기로 시작해요");
+        });
+    weekTools.add(Theme.row(Theme.muted("내 악기"), myInstrument));
     body.add(weekTools, BorderLayout.NORTH);
     table = new JTable(new BoardModel());
     table.setName("participant-week-table");
@@ -97,6 +109,7 @@ public final class SharedWeekPanel extends JPanel {
       table.getColumnModel().getColumn(i).setPreferredWidth(83);
     }
     table.getTableHeader().setReorderingAllowed(false);
+    table.getTableHeader().setDefaultRenderer(new DayHeaderCell());
     table.getTableHeader().setToolTipText("요일을 누르면 그 날의 모든 참여자를 함께 재생합니다.");
     table
         .getTableHeader()
@@ -174,10 +187,9 @@ public final class SharedWeekPanel extends JPanel {
     split.setContinuousLayout(true);
     JPanel board = new JPanel(new BorderLayout(0, 7));
     dayBar = new DayPlaybackBar(week, app.service.today(), this::playDay);
-    JPanel dayHeading = new JPanel(new BorderLayout(8, 4));
-    dayHeading.add(Theme.muted("▶ 요일 = 그날 합주 · 이름 아래 ▶ = 한 주 듣기 · 칸을 누르면 오른쪽에서 확인"), BorderLayout.NORTH);
-    dayHeading.add(dayBar);
-    board.add(dayHeading, BorderLayout.NORTH);
+    // The table header is the only day row: each day is a ▶ button that plays that day together.
+    // dayBar keeps the selected-day state (and stays reachable for tests) but is not shown.
+    board.add(Theme.muted("요일 ▶ = 그날 함께 합주 · 이름 아래 ▶ = 한 주 듣기 · 칸을 누르면 오른쪽에서 확인"), BorderLayout.NORTH);
     board.add(split);
     body.add(board);
     add(body);
@@ -207,7 +219,7 @@ public final class SharedWeekPanel extends JPanel {
               long pos = app.midi.position();
               LocalDate active =
                   playingWeek && pos >= 0 ? week.plusDays(pos / Model.BAR) : playingDate;
-              if (playingWeek && pos >= 0) dayBar.select(active);
+              if (playingWeek && pos >= 0) markDay(active);
               inspector.updatePlayback(
                   pos >= 0
                           && selectedMember != null
@@ -218,6 +230,31 @@ public final class SharedWeekPanel extends JPanel {
             });
     if(app.service.remote()) {
       syncTimer=new javax.swing.Timer(SYNC_INTERVAL_MS,e->syncNow());
+    }
+  }
+
+  private void markDay(LocalDate day) {
+    dayBar.select(day);
+    table.getTableHeader().repaint();
+  }
+
+  /** Day headers read as play buttons: ▶ on playable days, the playing day tinted. */
+  private final class DayHeaderCell extends javax.swing.table.DefaultTableCellRenderer {
+    @Override
+    public Component getTableCellRendererComponent(
+        JTable t, Object value, boolean selected, boolean focus, int row, int col) {
+      super.getTableCellRendererComponent(t, value, false, false, row, col);
+      setHorizontalAlignment(SwingConstants.CENTER);
+      setFont(Theme.font(13, col > 0));
+      setOpaque(true);
+      setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, Theme.LINE));
+      boolean day = col > 0;
+      boolean future = day && week.plusDays(col - 1).isAfter(app.service.today());
+      boolean active = day && col - 1 < dayBar.buttons.size() && dayBar.buttons.get(col - 1).isSelected();
+      setBackground(active ? Theme.ACCENT_LIGHT : Theme.WASH);
+      setForeground(future ? Theme.MUTED : active ? Theme.ACCENT_INK : Theme.INK);
+      if (day && !future) setText(value + " ▶");
+      return this;
     }
   }
 
@@ -356,7 +393,7 @@ public final class SharedWeekPanel extends JPanel {
     }
     int row = Math.max(0, table.getSelectedRow());
     table.changeSelection(row, date.getDayOfWeek().getValue(), false, false);
-    dayBar.select(date);
+    markDay(date);
     playingDate = date;
     playingWeek = false;
     playingAll = true;
@@ -405,7 +442,7 @@ public final class SharedWeekPanel extends JPanel {
     playingDate = week;
     playingWeek = true;
     playingAll = true;
-    dayBar.select(week);
+    markDay(week);
     app.play(parts, days * Model.BAR, song.bpm());
     status.setText(week + "부터 " + week.plusDays(days - 1) + "까지 · 전체 " + members.size() + "파트 이어 듣기 · 빈 날짜는 쉼");
   }
