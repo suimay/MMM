@@ -464,7 +464,7 @@ public final class EditorPanel extends JPanel {
         ((BorderLayout)center.getLayout()).setVgap(compact?8:12);
         int inset=compact?8:12;
         canvasCard.setBorder(BorderFactory.createEmptyBorder(inset,inset,inset,inset));
-        piano.setPreferredSize(new Dimension(800,compact?88:112));
+        piano.setPreferredSize(new Dimension(800,pianoHeight()));
     };
     ChangeListener changed =
         e -> {
@@ -683,7 +683,7 @@ public final class EditorPanel extends JPanel {
   private void togglePerformance(){stop();performanceView=!performanceView;updatePerformance();}
   private void updatePerformance() {
     if(stage==null || keyboard==null)return;
-    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS;guitar.setElectric(program==27);
+    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS;guitar.setElectric(program==27);piano.setMarimba(program==12);piano.setPreferredSize(new Dimension(800,pianoHeight()));
     keyboard.setVisible(!special);performanceToggle.setVisible(special);viewLabel.setVisible(special);if(performanceToggle.getParent()!=null)performanceToggle.getParent().setVisible(special);viewLabel.setText(performanceView?"지금은 연주 화면이에요 ·":"지금은 음 편집 화면이에요 ·");performanceToggle.setText(performanceView?"음 편집":"연주 화면");performanceToggle.setToolTipText(performanceView?"소리 덩어리를 눌러 길이와 세기를 다듬어요":"악기를 직접 눌러 연주해요");
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
@@ -743,6 +743,9 @@ public final class EditorPanel extends JPanel {
     releaseKeys();
     super.removeNotify();
   }
+  /** The marimba needs extra height so its graduated bars read like the real instrument. */
+  private int pianoHeight(){return piano.marimba()?(compactLayout?120:160):(compactLayout?88:112);}
+
   private void focusInstrument() {
     int program=instrumentProgram();
     if(program==33)bass.requestFocusInWindow();else if(MMM.guitarProgram(program))guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else piano.requestFocusInWindow();

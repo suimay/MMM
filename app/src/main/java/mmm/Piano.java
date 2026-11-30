@@ -16,6 +16,10 @@ public final class Piano extends JPanel implements KeyPlayable {
   private int mouse = -1, hover = -1;
   private int firstPitch=48;
   private int[] whites=whitePitches(firstPitch);
+  /** Marimba look: rosewood bars, naturals in front and accidentals behind, on rails over resonators. */
+  private boolean marimba;
+  public void setMarimba(boolean value){if(marimba!=value){marimba=value;repaint();}}
+  public boolean marimba(){return marimba;}
 
   public Piano(BooleanSupplier pentatonic, IntConsumer press, IntConsumer release) {
     this.pentatonic = pentatonic;
@@ -122,7 +126,7 @@ public final class Piano extends JPanel implements KeyPlayable {
     Dimension size=super.getPreferredSize();
     Window window=SwingUtilities.getWindowAncestor(this);
     if(window!=null && window.getHeight()>0 && window.getHeight()<780)
-      return new Dimension(size.width,Math.min(size.height,84));
+      return new Dimension(size.width,Math.min(size.height,marimba?120:84));
     return size;
   }
 
@@ -144,9 +148,22 @@ public final class Piano extends JPanel implements KeyPlayable {
   /** Shared geometry keeps visible keys and mouse hit testing aligned at any size. */
   private Rectangle whiteBounds(int i) {
     int width=Math.max(0,getWidth()-2), x=1+i*width/whites.length, end=1+(i+1)*width/whites.length;
+    if(marimba) {
+      // Front row: bars hang from the middle rail and get shorter toward the high end.
+      int top=frontTop(),room=Math.max(8,getHeight()-top-3);
+      int length=(int)Math.round(room*(1-.30*i/Math.max(1,whites.length-1)));
+      return new Rectangle(x+2,top,Math.max(0,end-x-4),Math.max(6,length));
+    }
     return new Rectangle(x,1,Math.max(0,end-x),Math.max(0,getHeight()-2));
   }
+  private int frontTop(){return (int)Math.round(getHeight()*.40);}
   private Rectangle blackBounds(int i) {
+    if(marimba) {
+      int width=Math.max(0,getWidth()-2), slot=width/Math.max(1,whites.length);
+      int center=1+(i+1)*width/whites.length, w=Math.max(4,slot-4);
+      int room=frontTop()-6, length=(int)Math.round(room*(1-.30*i/Math.max(1,whites.length-1)));
+      return new Rectangle(center-w/2,frontTop()-4-length,w,Math.max(6,length));
+    }
     Rectangle white=whiteBounds(i);
     int width=Math.max(1,(int)Math.round(white.width*.60));
     return new Rectangle(white.x+white.width-width/2,1,width,Math.max(0,(int)Math.round((getHeight()-2)*.62)));
@@ -190,6 +207,7 @@ public final class Piano extends JPanel implements KeyPlayable {
     Graphics2D g = (Graphics2D) raw.create();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    if(marimba){paintMarimba(g);g.dispose();return;}
     for(int i=0;i<whites.length;i++) {
       int p=whites[i];Rectangle key=whiteBounds(i);
       if(down(p))Theme.accentSurface(g,key.x+1,key.y+1,Math.max(1,key.width-3),Math.max(1,key.height-5),7,true);
@@ -219,6 +237,48 @@ public final class Piano extends JPanel implements KeyPlayable {
       g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
     }
     g.dispose();
+  }
+
+  private static final Color ROSE_LIGHT=new Color(176,92,58), ROSE_DARK=new Color(118,52,30),
+      RAIL=new Color(58,44,36), MALLET=new Color(214,52,46), TUBE=new Color(44,40,38);
+
+  private void paintMarimba(Graphics2D g) {
+    int w=getWidth(),h=getHeight();
+    // frame and resonator tubes seen between the bars
+    g.setPaint(new GradientPaint(0,0,new Color(70,58,50),0,h,new Color(28,24,22)));g.fillRoundRect(0,0,w,h,10,10);
+    for(int i=0;i<whites.length;i++){Rectangle k=whiteBounds(i);g.setColor(TUBE);g.fillRect(k.x+k.width/2-3,k.y,6,h-k.y);}
+    // rails with pins: one under the back row, one under the front row
+    for(int y:new int[]{frontTop()-3,frontTop()+Math.max(10,(h-frontTop())/2)}){g.setColor(RAIL);g.fillRect(0,y-2,w,5);}
+    for(int i=0;i<whites.length;i++)bar(g,whiteBounds(i),whites[i],true);
+    for(int i=0;i<whites.length;i++)if(sharpAfter(i))bar(g,blackBounds(i),whites[i]+1,false);
+    if (hasFocus()) {g.setColor(Theme.ORANGE);g.drawRect(0,0,w-1,h-1);}
+  }
+
+  private void bar(Graphics2D g,Rectangle k,int p,boolean front) {
+    boolean on=down(p);
+    g.setColor(new Color(0,0,0,90));g.fillRoundRect(k.x+2,k.y+3,k.width,k.height,6,6);
+    g.setPaint(new GradientPaint(k.x,k.y,on?ROSE_LIGHT.brighter():ROSE_LIGHT,k.x,k.y+k.height,on?ROSE_LIGHT:ROSE_DARK));
+    g.fillRoundRect(k.x,k.y,k.width,k.height,6,6);
+    g.setColor(new Color(255,220,190,28));
+    for(int x=k.x+3;x<k.x+k.width-2;x+=4)g.drawLine(x,k.y+3,x+1,k.y+k.height-3);
+    if(!allowed(p)){g.setColor(new Color(20,20,20,110));g.fillRoundRect(k.x,k.y,k.width,k.height,6,6);}
+    if(on){g.setColor(Theme.ACCENT_LIGHT);g.setStroke(new BasicStroke(2f));g.drawRoundRect(k.x,k.y,k.width-1,k.height-1,6,6);g.setStroke(new BasicStroke(1f));}
+    else if(hover==p && allowed(p)){g.setColor(new Color(255,240,225,120));g.drawRoundRect(k.x,k.y,k.width-1,k.height-1,6,6);}
+    // pin where the cord holds the bar
+    g.setColor(new Color(200,196,188));g.fillOval(k.x+k.width/2-2,front?k.y+3:k.y+k.height-7,4,4);
+    String shortcut=shortcut(p);
+    g.setColor(new Color(255,240,226));
+    if(front) {
+      centered(g,solfege(p),k,k.y+Math.min(k.height-14,30),Theme.font(11,!shortcut.isEmpty()));
+      if(!shortcut.isEmpty())centered(g,shortcut,k,k.y+Math.min(k.height-3,45),Theme.font(10,true));
+    } else if(!shortcut.isEmpty())centered(g,shortcut,k,k.y+k.height-10,Theme.font(10,true));
+    if(on) {
+      // mallet head striking the bar
+      int cx=k.x+k.width/2,cy=k.y+k.height/2;
+      g.setColor(new Color(220,196,150));g.setStroke(new BasicStroke(3f));g.drawLine(cx+4,cy+4,cx+26,cy+30);g.setStroke(new BasicStroke(1f));
+      g.setColor(MALLET);g.fillOval(cx-7,cy-7,14,14);
+      g.setColor(new Color(255,255,255,90));g.fillOval(cx-4,cy-5,5,5);
+    }
   }
 
   private String shortcut(int p) {
