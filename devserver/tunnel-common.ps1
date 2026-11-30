@@ -11,10 +11,11 @@ function Get-MmmJava([string]$RepoRoot) {
 }
 
 function Get-MmmClientJar([string]$RepoRoot) {
-    foreach ($relative in @('app\build\MMM.jar','build\MMM.jar')) {
-        $candidate = Join-Path $RepoRoot $relative
-        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    $candidates = @('app\target\MMM-client.jar','app\build\client-latest.jar','app\build\MMM.jar','build\MMM.jar') | ForEach-Object {
+        $candidate = Join-Path $RepoRoot $_
+        if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
     }
+    if ($candidates) { return ($candidates | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).FullName }
     throw '앱 실행 파일이 없습니다. app/build.ps1로 앱을 빌드하거나 실행 묶음을 다시 받아주세요.'
 }
 

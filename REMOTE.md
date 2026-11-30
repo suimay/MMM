@@ -6,6 +6,8 @@ Java 21 대상 Spring Boot 3.5.16, JDBC, PostgreSQL, Java HttpClient로 구현�
 
 `share-server.cmd`는 별도 데이터 폴더의 Spring Boot/PostgreSQL 서버와 Cloudflare Quick Tunnel을 시작한다. 호스트는 공유 창의 **내 앱 원격으로 열기**, 참여자는 **join-server.cmd**로 같은 HTTPS 주소에 연결한 뒤 초대 코드를 입력한다. [전체 실행 안내](app/docs/CLOUDFLARE-TUNNEL.md)를 참고한다. 주소는 재실행마다 바뀌고 호스트 컴퓨터와 공유 창을 켜 두어야 한다.
 
+화면만 업데이트한 경우에는 **앱 창만 닫고 다시 연다. 공동 서버와 터널은 계속 켜 둔다.** 소스 폴더의 실행기는 Maven·기존 빌드 중 최신 클라이언트를 고르고, 소스가 더 새로우면 JDK 21 이상으로 클라이언트만 빌드한다. 실행 시 버전별 사본을 사용하므로 앱을 연 상태에서 새 빌드를 만들어도 실행 중인 파일을 덮어쓰지 않는다. 내려받은 실행 ZIP은 자동 다운로드 방식이 아니므로 최신 ZIP을 다시 풀어 실행한다. 서버 코드나 DB 변경이 있을 때만 서버 업데이트와 재시작이 별도로 필요하다.
+
 ## 같은 컴퓨터에서 공동 기록 확인
 
 소스에서는 `devserver/start.cmd` → `app/remote.cmd` 순서로 실행한다. Windows 실행 ZIP에서는 `start-server.cmd` → `remote.cmd` 순서다. Java 런타임이 필요하고 PostgreSQL은 따로 설치하지 않아도 된다.

@@ -16,5 +16,6 @@ public final class ClientRegressionChecks {
     StringInstrumentTest.main(args);
     EmotionCatalogTest.main(args);
     LogoPlaygroundTest.main(args);
+    ClientLauncherTest.main(args);
   }
 }
