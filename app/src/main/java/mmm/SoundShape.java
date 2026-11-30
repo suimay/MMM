@@ -53,6 +53,8 @@ public final class SoundShape {
     Graphics2D g=Theme.graphics(raw);Rectangle2D b=shape.getBounds2D();
     if (b.isEmpty()) { g.dispose(); return; }
     Color tint=tone(program);
+    float[] family=Color.RGBtoHSB(tint.getRed(),tint.getGreen(),tint.getBlue(),null);
+    Color lightTint=Color.getHSBColor(family[0],Math.min(.35f,family[1]*1.6f+.06f),.98f);
     float detail=(float)Math.max(.25,Math.min(1,Math.min(b.getWidth()/24,b.getHeight()/20)));
     // A close, quiet shadow grounds the membrane without extending its hit area.
     Graphics2D shadow=(Graphics2D)g.create();
@@ -62,19 +64,28 @@ public final class SoundShape {
       shadow.setColor(alpha(mix(tint,Theme.INK,.25),6));shadow.draw(shape);
     }
     shadow.dispose();
+    // Same-hue light gathers just below the rounded rim, like a small caustic.
+    Graphics2D spill=(Graphics2D)g.create();spill.translate(0,2.2*detail);
+    for(int i=5;i>=1;i--){
+      spill.setStroke(new BasicStroke((i*1.7f+1)*detail,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+      spill.setPaint(new GradientPaint((float)b.getCenterX(),(float)b.getCenterY(),alpha(lightTint,0),
+          (float)b.getCenterX(),(float)b.getMaxY(),alpha(lightTint,sounding?28:18)));
+      spill.draw(shape);
+    }
+    spill.dispose();
     if(selected||sounding){
       // All glow is confined to a few pixels around the existing contour.
       for(int i=6;i>=1;i--){
         g.setStroke(new BasicStroke((1.5f+i*1.5f)*detail,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-        g.setColor(alpha(mix(tint,Color.WHITE,.38),sounding?24:18));g.draw(shape);
+        g.setColor(alpha(mix(lightTint,Color.WHITE,.35),sounding?24:18));g.draw(shape);
       }
     }
     // Continuous frosted face: no rainbow, separate colour clouds or reflection stripe.
     g.setPaint(new LinearGradientPaint(
         new Point2D.Double(b.getCenterX(),b.getY()),new Point2D.Double(b.getCenterX(),b.getMaxY()),
         new float[]{0,.42f,.72f,1},
-        new Color[]{alpha(mix(tint,Color.WHITE,.68),230),alpha(mix(tint,Color.WHITE,.24),211),
-          alpha(mix(tint,Color.WHITE,.34),219),alpha(mix(tint,Color.WHITE,.70),240)}));
+        new Color[]{alpha(mix(tint,Color.WHITE,.68),221),alpha(mix(tint,Color.WHITE,.24),198),
+          alpha(mix(tint,Color.WHITE,.34),208),alpha(mix(lightTint,Color.WHITE,.72),235)}));
     g.fill(shape);
     // The light follows the rounded edge; the centre stays broad and calm.
     Graphics2D face=(Graphics2D)g.create();face.clip(shape);
@@ -85,6 +96,10 @@ public final class SoundShape {
         new Color[]{new Color(255,255,255,65),new Color(255,255,255,18),new Color(255,255,255,0)},
         MultipleGradientPaint.CycleMethod.NO_CYCLE,MultipleGradientPaint.ColorSpaceType.SRGB,light));
     face.fill(shape);
+    face.setStroke(new BasicStroke(8f*detail));
+    face.setPaint(new GradientPaint((float)b.getCenterX(),(float)b.getY(),new Color(255,255,255,60),
+        (float)b.getCenterX(),(float)b.getMaxY(),alpha(lightTint,38)));
+    face.draw(shape);
     face.setStroke(new BasicStroke(3.2f*detail));
     face.setPaint(new GradientPaint((float)b.getX(),(float)b.getY(),new Color(255,255,255,175),
         (float)b.getMaxX(),(float)b.getMaxY(),alpha(mix(tint,Color.WHITE,.52),35)));
@@ -129,6 +144,9 @@ public final class SoundShape {
   }
   public static void miniature(
       Graphics2D g, java.util.List<NoteEvent> notes, double x, double y, double w, double h, int program) {
+    Graphics2D thumbnail=(Graphics2D)g.create();
+    // Light may extend beyond a note, but never beyond the allotted thumbnail cell.
+    thumbnail.clip(new Rectangle2D.Double(x,y,w,h));
     int[] range=pitchRange(notes);
     for (NoteEvent n : notes) {
       double cx = x + n.start() * w / Model.BAR,
@@ -139,8 +157,9 @@ public final class SoundShape {
               cy,
               n.duration() * w / Model.BAR,
               Math.min(h * .15, thickness(n.velocity()) * .32));
-      paint(g, s, false, false, false, program);
+      paint(thumbnail, s, false, false, false, program);
     }
+    thumbnail.dispose();
   }
 
   /** Retain the familiar middle register and include any wider saved pitches. */
