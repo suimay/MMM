@@ -102,6 +102,21 @@ public final class FeatureTest {
         "metronome/count-in settings persist");
     check(
         Files.size(folder.resolve("mmm.properties.bak")) > 0, "previous valid file backup exists");
+    Phrase a4 = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 120, 73, "", List.of(new NoteEvent(0, 960, 69, 110)));
+    Path wav = folder.resolve("week.wav");
+    WavExport.export(wav, List.of(new MidiEngine.Part(a4, 0, 0, 100)), Model.BAR, 120);
+    javax.sound.sampled.AudioInputStream sound = javax.sound.sampled.AudioSystem.getAudioInputStream(wav.toFile());
+    byte[] pcm = sound.readAllBytes();
+    int frames = pcm.length / 4, from = 13230, lag = 0;
+    double best = -1;
+    for (int l = 40; l < 400; l++) {
+      double v = 0;
+      for (int i = from; i < from + 8000; i++)
+        v += (short) ((pcm[i * 4] & 255) | (pcm[i * 4 + 1] << 8)) * (double) (short) ((pcm[(i + l) * 4] & 255) | (pcm[(i + l) * 4 + 1] << 8));
+      if (v > best) { best = v; lag = l; }
+    }
+    check(Math.abs(frames / 44100.0 - 4.0) < 0.05, "WAV length is the bar plus a 2-second release");
+    check(Math.abs(44100.0 / lag - 440) < 8, "WAV sounds the written pitch (A4 = 440 Hz)");
     Path midi = folder.resolve("roundtrip.mid");
     MidiEngine.export(midi, List.of(new MidiEngine.Part(custom, 0, 0, 100)), 1920, 110);
     Sequence sequence = MidiSystem.getSequence(midi.toFile());
