@@ -15,5 +15,6 @@ public final class ClientRegressionChecks {
     InstrumentSoundTest.main(args);
     StringInstrumentTest.main(args);
     EmotionCatalogTest.main(args);
+    LogoPlaygroundTest.main(args);
   }
 }
