@@ -48,7 +48,7 @@ public final class NavigationWeekGuiTest {
   }
   private static void confirmSave() {
     dialog("저장하고 이동");javax.swing.Timer confirmation=new javax.swing.Timer(25,null);
-    confirmation.addActionListener(event->{for(Window w:Window.getWindows())if(w instanceof JDialog d && d.isVisible() && d.getTitle().startsWith("D03")){AbstractButton ok=button(d,"확인");if(ok!=null){confirmation.stop();ok.doClick();}}});confirmation.start();
+    confirmation.addActionListener(event->{for(Window w:Window.getWindows())if(w instanceof JDialog d && d.isVisible() && d.getTitle().equals("저장 확인")){AbstractButton ok=button(d,"확인");if(ok!=null){confirmation.stop();ok.doClick();}}});confirmation.start();
   }
   @SuppressWarnings("unchecked") private static List<MidiEngine.Part> playingParts() throws Exception {return (List<MidiEngine.Part>)field(app.midi,"playbackParts");}
   public static void main(String[] args) throws Exception {

@@ -20,6 +20,62 @@ public final class NoteCanvas extends JPanel {
   public Supplier<List<RestEvent>> restSource = List::of;
   public Supplier<List<ExpressionRange>> expressionSource = List::of;
   public Supplier<List<SoundShape.LiveNote>> liveSource = List::of;
+
+  /**
+   * Jelly motion for the sound droplets: a damped spring per note. Touching squashes a droplet,
+   * dragging leans and stretches it toward the motion, letting go makes it bounce back (또잉),
+   * and a note wobbles a little when playback reaches it.
+   */
+  static final class Jelly {
+    double squash, squashV, lean, leanV, leanTarget;
+    boolean resting() {
+      return Math.abs(squash) < 0.002 && Math.abs(squashV) < 0.002 && Math.abs(lean - leanTarget) < 0.002 && Math.abs(leanV) < 0.002;
+    }
+    void step(double dt) {
+      // underdamped springs: a few visible bounces before settling
+      double k = 260, c = 13;
+      squashV += (-k * squash - c * squashV) * dt;
+      squash += squashV * dt;
+      leanV += (-k * 0.8 * (lean - leanTarget) - c * leanV) * dt;
+      lean += leanV * dt;
+    }
+  }
+  final java.util.Map<Integer, Jelly> jelly = new java.util.HashMap<>();
+  private final java.util.Set<Integer> wasSounding = new java.util.HashSet<>();
+  private int lastDragX, lastDragY;
+  private long lastDragNanos;
+  private final javax.swing.Timer jellyTimer = new javax.swing.Timer(16, e -> stepJelly());
+
+  Jelly jelly(int index) { return jelly.computeIfAbsent(index, i -> new Jelly()); }
+
+  /** Push a droplet: positive squash flattens it, negative stretches it tall. */
+  void kick(int index, double squashSpeed) {
+    if (index < 0) return;
+    jelly(index).squashV += squashSpeed;
+    if (!jellyTimer.isRunning()) jellyTimer.start();
+  }
+
+  private void stepJelly() {
+    double dt = 0.016;
+    jelly.values().forEach(j -> j.step(dt));
+    jelly.values().removeIf(Jelly::resting);
+    if (jelly.isEmpty()) jellyTimer.stop();
+    repaint();
+  }
+
+  /** Squash and lean applied around the droplet's centre. */
+  private java.awt.geom.AffineTransform jellyTransform(int index, Shape shape) {
+    Jelly j = jelly.get(index);
+    if (j == null) return null;
+    java.awt.geom.Rectangle2D b = shape.getBounds2D();
+    double cx = b.getCenterX(), cy = b.getMaxY();
+    java.awt.geom.AffineTransform t = java.awt.geom.AffineTransform.getTranslateInstance(cx, cy);
+    double sq = Math.max(-0.45, Math.min(0.45, j.squash));
+    t.scale(1 + sq * 0.6, 1 - sq);
+    t.shear(Math.max(-0.6, Math.min(0.6, j.lean)), 0);
+    t.translate(-cx, -cy);
+    return t;
+  }
   public IntSupplier programSource = () -> 0;
   public BiConsumer<Integer, RestEvent> restEdit = (i, r) -> {};
   public IntConsumer restSelect = i -> {};
@@ -163,11 +219,28 @@ public final class NoteCanvas extends JPanel {
               dragX = e.getX();
               dragY = e.getY();
               int[] range=SoundShape.pitchRange(source.get());dragPitchSpan=range[1]-range[0];
+              kick(selected, 7.0); // touch: the droplet squashes under the finger
+              lastDragX = e.getX();
+              lastDragY = e.getY();
+              lastDragNanos = System.nanoTime();
             }
             repaint();
           }
 
           public void mouseDragged(MouseEvent e) {
+            if (original != null && selected >= 0) {
+              // lean into the drag and stretch with its speed
+              long now = System.nanoTime();
+              double dt = Math.max(0.008, (now - lastDragNanos) / 1e9);
+              double vx = (e.getX() - lastDragX) / dt, vy = (e.getY() - lastDragY) / dt;
+              Jelly j = jelly(selected);
+              j.leanTarget = Math.max(-0.5, Math.min(0.5, -vx / 1800.0));
+              j.squashV += Math.max(-3, Math.min(3, vy / 900.0));
+              lastDragX = e.getX();
+              lastDragY = e.getY();
+              lastDragNanos = now;
+              if (!jellyTimer.isRunning()) jellyTimer.start();
+            }
             if (originalRest != null && selectedRest >= 0) {
               int delta = Model.snap(Math.round((e.getX() - dragX) * Model.BAR / (double) plotWidth()));
               int start = resize ? originalRest.start()
@@ -227,6 +300,12 @@ public final class NoteCanvas extends JPanel {
           }
 
           public void mouseReleased(MouseEvent e) {
+            if (original != null && selected >= 0) {
+              Jelly j = jelly(selected);
+              j.leanTarget = 0;       // spring back upright...
+              j.squashV -= 9.0;       // ...and bounce: 또잉또잉
+              if (!jellyTimer.isRunning()) jellyTimer.start();
+            }
             if (band != null && marked.size() == 1 && markedRests.isEmpty()) {
               selected = source.get().indexOf(marked.iterator().next());
               marked.clear();
@@ -386,6 +465,10 @@ public final class NoteCanvas extends JPanel {
       Shape shape = noteShape(n);
       boolean picked = i == selected && editable;
       boolean sounding = playhead >= n.start() && playhead < n.start() + n.gateDuration();
+      if (sounding && wasSounding.add(i)) kick(i, 5.5);
+      else if (!sounding) wasSounding.remove(i);
+      java.awt.geom.AffineTransform wobble = jellyTransform(i, shape);
+      if (wobble != null) shape = wobble.createTransformedShape(shape);
       SoundShape.paint(g, shape, picked || i == inspected || (editable && marked.contains(n)), sounding, !editable, program);
       if (n.articulation() == Articulation.STACCATO) {
         Point2D dot = noteCenter(n);

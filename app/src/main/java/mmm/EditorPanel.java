@@ -34,10 +34,14 @@ public final class EditorPanel extends JPanel {
   public final Piano piano;
   public final StringInstrument bass, guitar;
   public final DrumKit drums;
+  public final GayageumSurface gayageum;
+  public final VoiceSurface voice;
   public final LiveSoundView liveView;
   private JPanel stage, performances, keyboard;
   private final JButton performanceToggle=Theme.secondary("음 편집",this::togglePerformance);
   private final JLabel viewLabel=Theme.muted("");
+  /** Melodic instruments with their own playing picture (no piano keys). */
+  public final java.util.Map<Integer,MelodicSurface> melodic=new java.util.LinkedHashMap<>();
   private final JButton newTake=Theme.button("새로 연주",this::clear);
   private boolean performanceView=true;
   private final JPanel pitchControls=new JPanel(new CardLayout());
@@ -92,7 +96,7 @@ public final class EditorPanel extends JPanel {
         List.copyOf(expressions),
         memo.getText(),
         (int) bpm.getValue(),
-        instrument.getSelectedIndex(),
+        instrumentProgram(),
         cursor);
   }
 
@@ -126,7 +130,7 @@ public final class EditorPanel extends JPanel {
     expressions.addAll(s.expressions());
     memo.setText(s.memo());
     bpm.setValue(s.bpm());
-    instrument.setSelectedIndex(s.instrument());
+    MMM.selectInstrument(instrument,s.instrument());
     cursor = s.cursor();
     canvas.selected = -1;
     canvas.selectedRest = -1;
@@ -403,6 +407,14 @@ public final class EditorPanel extends JPanel {
     guitar=new StringInstrument(false,this::pressGroup,this::releaseGroup);
     drums=new DrumKit(this::pressGroup,this::releaseGroup);
     performances.add(bass,"bass");performances.add(guitar,"guitar");performances.add(drums,"drums");
+    gayageum=new GayageumSurface(this::pressGroup,this::releaseGroup);performances.add(gayageum,"gayageum");
+    voice=new VoiceSurface(this::pressGroup,this::releaseGroup,sound->{instrument.putClientProperty("voice",sound);instrument.setSelectedIndex(instrument.getSelectedIndex());});performances.add(voice,"voice");
+    melodic.put(InstrumentView.FLUTE,new FluteSurface(this::pressGroup,this::releaseGroup));
+    melodic.put(InstrumentView.TRUMPET,new TrumpetSurface(this::pressGroup,this::releaseGroup));
+    melodic.put(InstrumentView.VIOLIN,BowedSurface.violin(this::pressGroup,this::releaseGroup));
+    melodic.put(InstrumentView.CONTRABASS,BowedSurface.contrabass(this::pressGroup,this::releaseGroup));
+    melodic.put(InstrumentView.HARP,new HarpSurface(this::pressGroup,this::releaseGroup));
+    for(var e:melodic.entrySet())performances.add(e.getValue(),"p"+e.getKey());
     liveView=new LiveSoundView(()->notes.stream().map(n->new NoteEvent(n.start(),n.duration(),n.pitch(),Model.effectiveVelocity(n,expressions),n.articulation())).toList(),this::pendingNotes);
     liveView.programSource=this::instrumentProgram;
     JPanel livePerformance=new JPanel(new BorderLayout(10,0));livePerformance.add(performances);livePerformance.add(liveView,BorderLayout.EAST);
@@ -426,8 +438,8 @@ public final class EditorPanel extends JPanel {
       arrow.setFont(Theme.font(26,false));arrow.setPreferredSize(new Dimension(38,84));arrow.setFocusable(false);
     }
     Runnable updateRange=()->{
-      if(instrumentProgram()!=33 && instrumentProgram()!=24 && instrumentProgram()!=Model.DRUMS)
-        keyboardRange.setText(piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+      if(instrumentProgram()!=33 && !MMM.guitarProgram(instrumentProgram()) && instrumentProgram()!=Model.DRUMS)
+        keyboardRange.setText((instrumentProgram()==0?"":ArtAssets.instrumentName(instrumentProgram())+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
       lower.setEnabled(piano.canShift(-1));higher.setEnabled(piano.canShift(1));
     };
     piano.addPropertyChangeListener("pitchRange",event->updateRange.run());updateRange.run();
@@ -464,7 +476,7 @@ public final class EditorPanel extends JPanel {
         ((BorderLayout)center.getLayout()).setVgap(compact?8:12);
         int inset=compact?8:12;
         canvasCard.setBorder(BorderFactory.createEmptyBorder(inset,inset,inset,inset));
-        piano.setPreferredSize(new Dimension(800,compact?88:112));
+        piano.setPreferredSize(new Dimension(800,pianoHeight()));
     };
     ChangeListener changed =
         e -> {
@@ -683,7 +695,7 @@ public final class EditorPanel extends JPanel {
   private void togglePerformance(){stop();performanceView=!performanceView;updatePerformance();}
   private void updatePerformance() {
     if(stage==null || keyboard==null)return;
-    int program=instrumentProgram();boolean special=program==33||program==24||program==Model.DRUMS;
+    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS||program==GayageumSurface.PROGRAM||SoundLibrary.isVoice(program)||melodic.containsKey(program);if(SoundLibrary.isVoice(program))voice.showProgram(program);guitar.setElectric(program==27);piano.setMarimba(program==12);piano.setSkin(program);if(piano.firstPitch()<36)piano.resetRange();piano.setPreferredSize(new Dimension(800,pianoHeight()));
     keyboard.setVisible(!special);performanceToggle.setVisible(special);viewLabel.setVisible(special);if(performanceToggle.getParent()!=null)performanceToggle.getParent().setVisible(special);viewLabel.setText(performanceView?"지금은 연주 화면이에요 ·":"지금은 음 편집 화면이에요 ·");performanceToggle.setText(performanceView?"음 편집":"연주 화면");performanceToggle.setToolTipText(performanceView?"소리 덩어리를 눌러 길이와 세기를 다듬어요":"악기를 직접 눌러 연주해요");
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
@@ -692,12 +704,15 @@ public final class EditorPanel extends JPanel {
     ((CardLayout)pitchControls.getLayout()).show(pitchControls,program==Model.DRUMS?"drum":"pitch");
     if(pitchCaption!=null)pitchCaption.setText(program==Model.DRUMS?"타악기":"높낮이");
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
-    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":program==24?"guitar":"drums");
+    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":MMM.guitarProgram(program)?"guitar":program==GayageumSurface.PROGRAM?"gayageum":SoundLibrary.isVoice(program)?"voice":melodic.containsKey(program)?"p"+program:"drums");
     if(program==Model.DRUMS)status.setText("드럼을 클릭하거나 A S D F G H J K L · 단계 입력은 한 번에 1/4박");
+    else if(SoundLibrary.isVoice(program))status.setText("사다리를 누르거나 A–K · W E T Y U로 불러요 · 1 아 · 2 우 · 3 뚜 · 4 두");
+    else if(program==GayageumSurface.PROGRAM)status.setText("가야금 줄을 클릭하거나 숫자 1–0, -, = (1–12번 줄)");
+    else if(melodic.containsKey(program))status.setText("악기를 클릭하거나 A–K = 도레미파솔라시도 · W E T Y U = 반음 · ← → 옥타브");
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
-    if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    if(mode.getSelectedIndex()==2)status.setText("첫 음을 누르면 4박 시계가 흘러요 · 누른 만큼 길게, 쉰 만큼 쉼표로 기록");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==GayageumSurface.PROGRAM?"가야금 · 산조 조율 12줄 (음원에 가야금이 없어 고토 소리)":SoundLibrary.isVoice(program)?ArtAssets.instrumentName(program)+" · Vocal: Chiaki":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
   }
@@ -709,7 +724,7 @@ public final class EditorPanel extends JPanel {
   };
   private KeyPlayable activeSurface() {
     int program=instrumentProgram();
-    return program==33?bass:program==24?guitar:program==Model.DRUMS?drums:piano;
+    return program==33?bass:MMM.guitarProgram(program)?guitar:program==GayageumSurface.PROGRAM?gayageum:SoundLibrary.isVoice(program)?voice:melodic.containsKey(program)?melodic.get(program):program==Model.DRUMS?drums:piano;
   }
   private void releaseKeys() {
     for(KeyPlayable surface:new KeyPlayable[]{piano,bass,guitar,drums})if(surface!=null)surface.releaseAll();
@@ -743,9 +758,12 @@ public final class EditorPanel extends JPanel {
     releaseKeys();
     super.removeNotify();
   }
+  /** The marimba needs extra height so its graduated bars read like the real instrument. */
+  private int pianoHeight(){return piano.marimba()?(compactLayout?120:160):(compactLayout?88:112);}
+
   private void focusInstrument() {
     int program=instrumentProgram();
-    if(program==33)bass.requestFocusInWindow();else if(program==24)guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else piano.requestFocusInWindow();
+    if(program==33)bass.requestFocusInWindow();else if(MMM.guitarProgram(program))guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else if(program==GayageumSurface.PROGRAM)gayageum.requestFocusInWindow();else if(SoundLibrary.isVoice(program))voice.requestFocusInWindow();else if(melodic.containsKey(program))melodic.get(program).requestFocusInWindow();else piano.requestFocusInWindow();
   }
   private void press(int p) {pressGroup(new int[]{p});}
   private void pressGroup(int[] pitches) {
@@ -754,7 +772,8 @@ public final class EditorPanel extends JPanel {
     if(mode.getSelectedIndex()==2 && !recording) {
       if(cursor>=Model.BAR && active.isEmpty()){status.setText("4박이 찼어요. ‘새로 연주’ 또는 ‘다시 연주’로 새 입력을 시작하세요.");return;}
       if(notes.size()+active.size()+pitches.length>128)return;
-      if(active.isEmpty()){heldSession=true;heldStart=cursor;origin=nanoTime.getAsLong();}
+      // The first press starts the clock; it keeps running between notes, so pauses stay as rests.
+      if(!heldSession){heldSession=true;heldStart=cursor;origin=nanoTime.getAsLong();lastClick=Long.MIN_VALUE;}
       long start=captureTicks();if(start>=Model.BAR){stop();return;}
       for(int p:pitches){active.putIfAbsent(p,start);activeVelocity.putIfAbsent(p,strength);}
       dirty=true;canvas.repaint();liveView.repaint();
@@ -805,7 +824,7 @@ public final class EditorPanel extends JPanel {
         candidate.add(n);
         if(validTimeline(candidate,rests,expressions)){notes.add(n);dirty=true;canvas.selectedRest=-1;canvas.selected=notes.size()-1;select(canvas.selected);}
       }
-      if(active.isEmpty()){heldSession=false;resetCursor();commitEdit();}
+      if(active.isEmpty()){if(!heldSession)resetCursor();commitEdit();}
       canvas.repaint();liveView.repaint();
     }
   }
@@ -819,7 +838,7 @@ public final class EditorPanel extends JPanel {
     stop();
     if ((!notes.isEmpty() || !rests.isEmpty())
         && JOptionPane.showConfirmDialog(
-                this, "현재 음을 지우고 녹음할까요?", "D05 · 다시 녹음", JOptionPane.OK_CANCEL_OPTION)
+                this, "현재 음을 지우고 녹음할까요?", "다시 녹음", JOptionPane.OK_CANCEL_OPTION)
             != JOptionPane.OK_OPTION) return;
     notes.clear();
     rests.clear();
@@ -851,8 +870,8 @@ public final class EditorPanel extends JPanel {
             + " · 메모 "
             + memo.getText().codePointCount(0, memo.getText().length())
             + "/20자");
-    if ((waiting || recording) && app.settings.metronome()) {
-      long beat = Math.floorDiv(ticks(), 480);
+    if ((waiting || recording || heldSession) && app.settings.metronome()) {
+      long beat = Math.floorDiv(heldSession ? captureTicks() : ticks(), 480);
       if (beat != lastClick) {
         lastClick = beat;
         app.midi.click(Math.floorMod(beat, 4) == 0);
@@ -874,9 +893,9 @@ public final class EditorPanel extends JPanel {
         stop();
         status.setText("녹음 완료 · 음을 드래그해 다듬어 보세요.");
       }
-    } else if(heldSession && !active.isEmpty()) {
+    } else if(heldSession) {
       canvas.playhead=Math.min(Model.BAR-1,captureTicks());
-      status.setText("누르는 중 · "+String.format(java.util.Locale.ROOT,"%.2f",Math.min(Model.BAR,captureTicks())/(double)Model.PPQ)+" / 4박");
+      status.setText((active.isEmpty()?"쉬는 중 (쉼표로 남아요) · ":"누르는 중 · ")+String.format(java.util.Locale.ROOT,"%.2f",Math.min(Model.BAR,captureTicks())/(double)Model.PPQ)+" / 4박");
       if(captureTicks()>=Model.BAR){stop();status.setText("4박 입력 완료 · 음 편집에서 길이와 세기를 다듬어 보세요.");}
     } else canvas.playhead = app.midi.position();
     canvas.repaint();
@@ -930,7 +949,12 @@ public final class EditorPanel extends JPanel {
   public void stop() {
     waiting = false;
     long end=captureTicks();for (int p : new ArrayList<>(active.keySet())) release(p,end);
-    heldSession=false;activeVelocity.clear();
+    boolean wasHeld=heldSession;heldSession=false;activeVelocity.clear();
+    if(wasHeld){
+      // Ending a held take only moves the cursor; fold that into the last step so undo removes the note itself.
+      resetCursor();
+      if(lastState!=null){State moved=new State(lastState.notes(),lastState.rests(),lastState.expressions(),lastState.memo(),lastState.bpm(),lastState.instrument(),cursor);if(moved.equals(state()))lastState=moved;}
+    }
     recording = false;
     if (piano != null) piano.releaseAll();
     if(bass!=null)bass.releaseAll();if(guitar!=null)guitar.releaseAll();if(drums!=null)drums.releaseAll();
@@ -947,7 +971,7 @@ public final class EditorPanel extends JPanel {
     stop();
     if ((!notes.isEmpty() || !rests.isEmpty())
         && JOptionPane.showConfirmDialog(
-                this, "현재 초안의 음을 지울까요? 메모는 유지됩니다.", "D05 · 다시 연주", JOptionPane.OK_CANCEL_OPTION)
+                this, "현재 초안의 음을 지울까요? 메모는 유지됩니다.", "다시 연주", JOptionPane.OK_CANCEL_OPTION)
             != JOptionPane.OK_OPTION) return;
     notes.clear();
     rests.clear();

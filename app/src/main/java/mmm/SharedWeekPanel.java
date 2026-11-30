@@ -53,6 +53,7 @@ public final class SharedWeekPanel extends JPanel {
     heading.add(title);
     heading.add(
         Theme.row(
+            Theme.button("악보·출력", app::showScore),
             Theme.button("초대", () -> app.showInvite(this.song)),
             Theme.button("곡 관리", app::showManagement)),
         BorderLayout.EAST);
@@ -64,7 +65,8 @@ public final class SharedWeekPanel extends JPanel {
           Phrase own = EnsembleData.find(this.records, app.service.user(), app.service.today());
           app.edit(own, app.service.today());
         }),
-        Theme.button("소리 일기장", () -> app.showJournal(this.records)));
+        Theme.button("소리 일기장", () -> app.showJournal(this.records)),
+        small(Theme.button("지난 날 기록", () -> app.editPastDay(this.records))));
     recordActions.setName("shared-record-actions");
     JPanel weekNavigation = Theme.row(
             Theme.muted("주간"),
@@ -231,6 +233,14 @@ public final class SharedWeekPanel extends JPanel {
     if(app.service.remote()) {
       syncTimer=new javax.swing.Timer(SYNC_INTERVAL_MS,e->syncNow());
     }
+  }
+
+  /** A quieter, smaller button for occasional actions. */
+  static JButton small(JButton b) {
+    b.setFont(b.getFont().deriveFont(12f));
+    b.setForeground(Theme.MUTED);
+    b.setToolTipText("오늘이 아닌 최근 2주 안의 날짜에 내 기록을 남기거나 고쳐요");
+    return b;
   }
 
   private void markDay(LocalDate day) {

@@ -1,0 +1,8 @@
+MMM-Voice.sf2 — the 보컬 (아 · 우 · 뚜 · 두) instruments in MMM
+
+Vocal: Chiaki (Chiaki v1.7, DiffSinger voicebank) — https://chiaki.ch
+Terms of use: https://huggingface.co/chiakic/chiaki-diffsinger (terms.txt in the voicebank)
+
+These are sung notes rendered once with the Chiaki voicebank (13 pitches from C3 to C6 for
+each syllable) and packed as a SoundFont. Only the sung audio is included; the voicebank and its
+model files are not part of MMM. Works made with Chiaki may be used with the credit "Vocal: Chiaki".

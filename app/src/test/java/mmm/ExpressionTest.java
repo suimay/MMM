@@ -99,8 +99,10 @@ public final class ExpressionTest {
     rejects(() -> service.save(new Phrase("song", "tester", DAY, 2, 90, 0, "", List.of())), "empty bar rejected");
     MusicService tomorrow = new MusicService(repo, Clock.offset(clock, Duration.ofDays(1)), false);
     tomorrow.login("tester", "test1234".toCharArray());
-    rejects(() -> tomorrow.save(restSaved), "midnight change rejected");
-    check(repo.phrases("song").equals(List.of(restSaved)), "date rejection preserves record");
+    rejects(() -> service.save(new Phrase("song", "tester", DAY.plusDays(1), 0, 90, 0, "", List.of(), silence.rests(), List.of())), "future day rejected");
+    Phrase nextDaySave = tomorrow.save(restSaved);
+    check(nextDaySave.date().equals(DAY), "yesterday's record can still be saved the next day");
+    check(repo.phrases("song").equals(List.of(nextDaySave)), "past-day save keeps a single record for that day");
     // A hand-written v1 fixture, including an implicit gap. Migration must never infer expression/rest.
     Path legacyDir = Files.createTempDirectory("mmm-schema1-");
     String old = "schema=1\nphrase.song/tester/2026-11-16=song|tester|2026-11-16|1|90|0||" + "|0,120,60,90;480,480,64,80\n";
