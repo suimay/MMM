@@ -756,49 +756,77 @@ public final class MMM extends JFrame {
 
   /** Three steps for a first visit, shown in the library until the user closes it. */
   private JComponent firstRunGuide(JPanel holder) {
-    JPanel guide = new JPanel(new BorderLayout(16, 0)) {
+    JPanel guide = new JPanel(new BorderLayout(24, 0)) {
       @Override protected void paintComponent(Graphics g) {
-        Theme.accentSurface((Graphics2D) g, 0, 0, getWidth(), getHeight(), 18, false);
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(Theme.SURFACE);
+        g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+        g2.setColor(Theme.LINE);
+        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
       }
     };
     guide.setOpaque(false);
     guide.setName("first-run-guide");
-    guide.setBorder(new EmptyBorder(14, 20, 14, 16));
+    guide.setBorder(new EmptyBorder(14, 20, 14, 14));
+    JLabel title = new JLabel("<html><b>처음이라면</b><br><span style='color:#6b6b6b'>세 단계면 충분해요</span></html>");
+    title.setFont(Theme.font(14, false));
+    guide.add(title, BorderLayout.WEST);
     JPanel steps = new JPanel(new GridLayout(1, 3, 18, 0));
     steps.setOpaque(false);
     String[][] text = {
-      {"① 곡 만들기", "오른쪽 위 ‘새 곡 만들기’ · 친구와 하려면 ‘함께 곡’"},
-      {"② 오늘 한 마디 연주", "건반은 A–K, 기타는 숫자 1–0으로 코드"},
-      {"③ 하루 저장", "저장하면 주간 표에 쌓이고, 일주일이 한 곡이 돼요"}
+      {"곡 만들기", "오른쪽 위 ‘새 곡 만들기’. 친구와 함께라면 ‘함께 곡’을 골라요."},
+      {"오늘 한 마디 연주", "악기를 누르거나 키보드 A–K로 쳐요. 기타는 숫자 1–0이 코드예요."},
+      {"하루 저장", "저장한 한 마디가 주간 표에 쌓여 일주일이 한 곡이 돼요."}
     };
-    for (String[] t : text) {
-      JPanel step = Theme.column();
+    for (int n = 0; n < text.length; n++) {
+      final int number = n + 1;
+      JPanel step = new JPanel(new BorderLayout(10, 0));
       step.setOpaque(false);
-      JLabel head = Theme.label(t[0], 15);
-      head.setForeground(Theme.ACCENT_INK);
-      JLabel body = new JLabel(t[1]);
-      body.setForeground(Theme.ACCENT_INK);
-      step.add(head);
+      JComponent badge = new JComponent() {
+        @Override protected void paintComponent(Graphics g) {
+          Graphics2D g2 = (Graphics2D) g;
+          g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+          g2.setColor(Theme.ACCENT_LIGHT);
+          g2.fillOval(0, 2, 24, 24);
+          g2.setColor(Theme.ACCENT_INK);
+          g2.setFont(Theme.font(12, true));
+          String t = Integer.toString(number);
+          g2.drawString(t, 12 - g2.getFontMetrics().stringWidth(t) / 2, 19);
+        }
+      };
+      badge.setPreferredSize(new Dimension(26, 28));
+      JPanel badgeBox = new JPanel(new BorderLayout());
+      badgeBox.setOpaque(false);
+      badgeBox.add(badge, BorderLayout.NORTH);
+      step.add(badgeBox, BorderLayout.WEST);
+      JLabel body = new JLabel("<html><b>" + text[n][0] + "</b><br><span style='color:#5f6064'>" + text[n][1] + "</span></html>");
+      body.setFont(Theme.font(13, false));
       step.add(body);
       steps.add(step);
     }
-    guide.add(Theme.label("처음 오셨나요?", 17), BorderLayout.WEST);
     guide.add(steps);
-    guide.add(
-        Theme.row(
-            Theme.button("1분 도움말", this::help),
-            Theme.button("알겠어요", () -> {
-              try {
-                java.nio.file.Files.createDirectories(dataPath);
-                java.nio.file.Files.writeString(guideFile(), "seen");
-              } catch (java.io.IOException ignored) {
-                // still hide it for now
-              }
-              holder.remove(guide);
-              holder.revalidate();
-              holder.repaint();
-            })),
-        BorderLayout.EAST);
+    JButton close = Theme.button("닫기", () -> {
+      try {
+        java.nio.file.Files.createDirectories(dataPath);
+        java.nio.file.Files.writeString(guideFile(), "seen");
+      } catch (java.io.IOException ignored) {
+        // still hide it for now
+      }
+      holder.remove(guide);
+      holder.revalidate();
+      holder.repaint();
+    });
+    close.setToolTipText("다시 보지 않아요 · 도움말에서 언제든 볼 수 있어요");
+    JButton more = Theme.button("1분 도움말", this::help);
+    JPanel actions = new JPanel(new GridLayout(2, 1, 0, 6));
+    actions.setOpaque(false);
+    actions.add(more);
+    actions.add(close);
+    JPanel actionBox = new JPanel(new BorderLayout());
+    actionBox.setOpaque(false);
+    actionBox.add(actions, BorderLayout.NORTH);
+    guide.add(actionBox, BorderLayout.EAST);
     return guide;
   }
 
