@@ -278,7 +278,37 @@ public final class Piano extends JPanel implements KeyPlayable {
     for(int y:new int[]{frontTop()-3,frontTop()+Math.max(10,(h-frontTop())/2)}){g.setColor(RAIL);g.fillRect(0,y-2,w,5);}
     for(int i=0;i<whites.length;i++)bar(g,whiteBounds(i),whites[i],true);
     for(int i=0;i<whites.length;i++)if(sharpAfter(i))bar(g,blackBounds(i),whites[i]+1,false);
+    // two mallets: bars left of the middle belong to the left hand, the rest to the right hand
+    // one struck bar goes to the hand on its side; two or more are split, lowest to the left hand
+    java.util.List<Rectangle> struck=new java.util.ArrayList<>();
+    for(int i=0;i<whites.length;i++)
+      for(int p:sharpAfter(i)?new int[]{whites[i],whites[i]+1}:new int[]{whites[i]})
+        if(down(p))struck.add(p==whites[i]?whiteBounds(i):blackBounds(i));
+    struck.sort(java.util.Comparator.comparingInt(r->r.x));
+    Rectangle left=null,right=null;
+    if(struck.size()==1){if(struck.get(0).getCenterX()<w/2.0)left=struck.get(0);else right=struck.get(0);}
+    else if(struck.size()>1){left=struck.get(0);right=struck.get(struck.size()-1);}
+    mallet(g,left,w*0.30,true);
+    mallet(g,right,w*0.70,false);
+    g.setColor(new Color(255,240,226,90));g.setStroke(new BasicStroke(1f,BasicStroke.CAP_BUTT,BasicStroke.JOIN_MITER,1f,new float[]{4,4},0));
+    g.drawLine(w/2,2,w/2,h-2);g.setStroke(new BasicStroke(1f));
     if (hasFocus()) {g.setColor(Theme.ORANGE);g.drawRect(0,0,w-1,h-1);}
+  }
+
+  /** A yarn mallet: striking the given bar, or resting above the middle of its half. */
+  private void mallet(Graphics2D g,Rectangle bar,double restX,boolean leftHand){
+    int h=getHeight();
+    double hx=bar==null?restX:bar.getCenterX(),hy=bar==null?frontTop()-14:bar.getCenterY();
+    double sx=hx+(leftHand?-70:70),sy=h+30; // the stick runs toward the player
+    if(bar==null){g.setColor(new Color(0,0,0,70));g.fillOval((int)hx-8,(int)hy+10,16,6);}
+    g.setStroke(new BasicStroke(4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+    g.setColor(new Color(150,110,60));g.drawLine((int)hx,(int)hy,(int)sx+1,(int)sy+1);
+    g.setColor(new Color(226,200,150));g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine((int)hx,(int)hy,(int)sx,(int)sy);
+    g.setStroke(new BasicStroke(1f));
+    g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Double(hx-3,hy-4),11f,new float[]{0f,1f},new Color[]{new Color(240,96,86),MALLET.darker()}));
+    g.fillOval((int)hx-9,(int)hy-9,18,18);
+    g.setColor(new Color(255,255,255,110));g.fillOval((int)hx-5,(int)hy-6,6,5);
+    if(bar==null){g.setFont(Theme.font(10,true));g.setColor(new Color(255,236,220));centered(g,leftHand?"왼손":"오른손",new Rectangle((int)hx-30,(int)hy-30,60,10),(int)hy-14,Theme.font(10,true));}
   }
 
   private void bar(Graphics2D g,Rectangle k,int p,boolean front) {
@@ -299,13 +329,6 @@ public final class Piano extends JPanel implements KeyPlayable {
       centered(g,solfege(p),k,k.y+Math.min(k.height-14,30),Theme.font(11,!shortcut.isEmpty()));
       if(!shortcut.isEmpty())centered(g,shortcut,k,k.y+Math.min(k.height-3,45),Theme.font(10,true));
     } else if(!shortcut.isEmpty())centered(g,shortcut,k,k.y+k.height-10,Theme.font(10,true));
-    if(on) {
-      // mallet head striking the bar
-      int cx=k.x+k.width/2,cy=k.y+k.height/2;
-      g.setColor(new Color(220,196,150));g.setStroke(new BasicStroke(3f));g.drawLine(cx+4,cy+4,cx+26,cy+30);g.setStroke(new BasicStroke(1f));
-      g.setColor(MALLET);g.fillOval(cx-7,cy-7,14,14);
-      g.setColor(new Color(255,255,255,90));g.fillOval(cx-4,cy-5,5,5);
-    }
   }
 
   private String shortcut(int p) {
