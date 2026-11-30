@@ -127,7 +127,23 @@ public final class FeatureTest {
     Phrase bassBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 33, "", List.of(new NoteEvent(0, 480, 43, 90)));
     check(ScorePanel.clef(drumBar) == ScorePanel.Clef.PERCUSSION && ScorePanel.position(drumBar, 36) == 3
         && ScorePanel.position(drumBar, 42) > ScorePanel.position(drumBar, 38), "drums use a percussion staff, kick low and hi-hat high");
-    check(ScorePanel.clef(bassBar) == ScorePanel.Clef.BASS && ScorePanel.position(bassBar, 43) == 2, "bass uses a bass clef with G2 on the bottom line");
+    // Staff positions: 0 = middle C, 2 = bottom line, 10 = top line (each step is a line or space).
+    Phrase pianoBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 0, "", List.of(new NoteEvent(0, 480, 64, 90)));
+    check(ScorePanel.position(pianoBar, 64) == 2 && ScorePanel.position(pianoBar, 77) == 10 && ScorePanel.position(pianoBar, 60) == 0,
+        "treble clef: E4 bottom line, F5 top line, C4 first ledger below");
+    Phrase lowMarimba = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 12, "", List.of(new NoteEvent(0, 480, 43, 90), new NoteEvent(480, 480, 48, 90)));
+    check(ScorePanel.clef(lowMarimba) == ScorePanel.Clef.BASS && ScorePanel.position(lowMarimba, 43) == 2
+        && ScorePanel.position(lowMarimba, 57) == 10 && ScorePanel.position(lowMarimba, 60) == 12,
+        "bass clef at pitch: G2 bottom line, A3 top line, middle C first ledger above");
+    check(ScorePanel.clef(bassBar) == ScorePanel.Clef.BASS_GUITAR && ScorePanel.position(bassBar, 28) == 0
+        && ScorePanel.position(bassBar, 43) == 9, "bass guitar written an octave up: open E (E1) on the first ledger below the bass staff");
+    Phrase guitarBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 27, "", List.of(new NoteEvent(0, 480, 40, 90)));
+    check(ScorePanel.clef(guitarBar) == ScorePanel.Clef.GUITAR && ScorePanel.position(guitarBar, 40) == -5
+        && ScorePanel.position(guitarBar, 64) == 9, "guitar written an octave up: low E below three ledger lines, high E on the top space");
+    int[][] drumKey = {{36, 3}, {38, 7}, {41, 5}, {45, 8}, {48, 9}, {42, 11}, {51, 10}, {49, 12}};
+    boolean drumsStandard = true;
+    for (int[] k : drumKey) drumsStandard &= ScorePanel.position(drumBar, k[0]) == k[1];
+    check(drumsStandard, "drum key: kick F4, floor tom A4, snare C5, mid tom D5, high tom E5, ride F5, hi-hat G5, crash A5");
     check(ScorePanel.beatX(960) - ScorePanel.beatX(480) == 200, "staff uses same start ticks");
     ScorePanel score = new ScorePanel("검증", List.of(custom));
     score.setSize(score.getPreferredSize());

@@ -31,12 +31,14 @@ public final class ScorePanel extends JPanel implements Printable {
         new Dimension((int) (960 * zoom), (int) (Math.max(260,phrases.stream().mapToInt(this::rowHeight).sum()) * zoom + 65)));
   }
 
-  enum Clef { TREBLE, BASS, PERCUSSION }
+  enum Clef { TREBLE, BASS, PERCUSSION, GUITAR, BASS_GUITAR }
 
   /** Drums get a percussion staff, bass and low parts a bass clef, everything else the treble clef. */
   static Clef clef(Phrase phrase) {
     if (phrase.instrument() == Model.DRUMS) return Clef.PERCUSSION;
-    if (phrase.instrument() == 33) return Clef.BASS;
+    // Guitar and bass guitar are written an octave above how they sound (standard practice).
+    if (MMM.guitarProgram(phrase.instrument())) return Clef.GUITAR;
+    if (phrase.instrument() == 33) return Clef.BASS_GUITAR;
     if (phrase.notes().isEmpty()) return Clef.TREBLE;
     int[] pitches = phrase.notes().stream().mapToInt(NoteEvent::pitch).sorted().toArray();
     return pitches[pitches.length / 2] < 55 ? Clef.BASS : Clef.TREBLE;
@@ -46,6 +48,8 @@ public final class ScorePanel extends JPanel implements Printable {
   static int position(Phrase phrase, int pitch) {
     return switch (clef(phrase)) {
       case BASS -> diatonic(pitch) + 12; // G2 on the bottom line
+      case BASS_GUITAR -> diatonic(pitch + 12) + 12; // written an octave higher
+      case GUITAR -> diatonic(pitch + 12); // written an octave higher
       case PERCUSSION -> drumPosition(pitch);
       case TREBLE -> diatonic(pitch);
     };
@@ -169,7 +173,7 @@ public final class ScorePanel extends JPanel implements Printable {
     if (kind == Clef.PERCUSSION) {
       g.fillRect(30, top + 12, 5, 24);
       g.fillRect(40, top + 12, 5, 24);
-    } else if (kind == Clef.BASS) {
+    } else if (kind == Clef.BASS || kind == Clef.BASS_GUITAR) {
       if (clef.canDisplayUpTo("𝄢") == -1) g.drawString("𝄢", 18, top + 40);
       else {
         g.setFont(new Font("Serif", Font.BOLD, 34));
@@ -178,6 +182,11 @@ public final class ScorePanel extends JPanel implements Printable {
         g.fillOval(44, top + 18, 5, 5);
       }
     } else g.drawString(clef.canDisplayUpTo("𝄞") == -1 ? "𝄞" : "G", 18, top + 45);
+    if (kind == Clef.GUITAR || kind == Clef.BASS_GUITAR) {
+      // small 8 under the clef: sounds an octave lower than written
+      g.setFont(new Font("Serif", Font.BOLD, 13));
+      g.drawString("8", 30, top + (kind == Clef.GUITAR ? 66 : 58));
+    }
     g.setFont(new Font("Serif", Font.BOLD, 24));
     g.drawString("4", 55, top + 22);
     g.drawString("4", 55, top + 45);
