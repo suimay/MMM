@@ -27,6 +27,9 @@ public final class ArtAssets {
       case 4 -> "일렉 피아노";
       case 48 -> "스트링";
       case 40 -> "바이올린";
+      case 46 -> "하프";
+      case 43 -> "콘트라베이스";
+      case 113 -> "꽹과리";
       case 73 -> "플루트";
       case 56 -> "트럼펫";
       case 81 -> "신스";
@@ -135,6 +138,43 @@ public final class ArtAssets {
       g.fillOval(73, 34, 25, 16);
       g.drawLine(161, 118, 175, 118);
       g.drawLine(175, 118, 175, 99);
+    } else if (program == 46) {
+      // harp: column, neck curve, sound box and coloured strings
+      g.setColor(new Color(132, 46, 38));
+      g.fillRoundRect(34, 30, 16, 140, 8, 8);
+      g.setStroke(new BasicStroke(12, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+      g.drawLine(42, 166, 150, 150);
+      g.drawArc(40, 14, 120, 60, 0, 180);
+      g.setStroke(new BasicStroke(2));
+      for (int i = 0; i < 8; i++) {
+        g.setColor(i % 7 == 0 ? new Color(200, 40, 40) : i % 7 == 3 ? new Color(40, 50, 110) : Theme.SURFACE);
+        g.drawLine(58 + i * 12, 46 + i * 3, 58 + i * 12, 160 - i * 2);
+      }
+    } else if (program == 43) {
+      // contrabass: tall body with sloping shoulders, f-holes and endpin
+      g.setColor(new Color(170, 100, 50));
+      g.fillOval(52, 92, 88, 86);
+      g.fillOval(60, 46, 72, 70);
+      g.setColor(Theme.INK);
+      g.fillRoundRect(90, 6, 12, 120, 5, 5);
+      g.fillOval(86, 2, 20, 16);
+      g.setStroke(new BasicStroke(3));
+      g.drawArc(70, 110, 12, 36, 90, 180);
+      g.drawArc(110, 110, 12, 36, 270, 180);
+      g.drawLine(96, 176, 96, 190);
+    } else if (program == 113) {
+      // kkwaenggwari: small brass gong on a red cord with a stick
+      g.setColor(new Color(176, 40, 36));
+      g.setStroke(new BasicStroke(5));
+      g.drawArc(60, 14, 70, 60, 20, 140);
+      g.setColor(new Color(204, 146, 74));
+      g.fillOval(38, 40, 116, 116);
+      g.setColor(new Color(120, 72, 30));
+      g.setStroke(new BasicStroke(6));
+      g.drawOval(38, 40, 116, 116);
+      g.setColor(Theme.INK);
+      g.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+      g.drawLine(120, 128, 176, 182);
     } else if (program == 48 || program == 40) {
       // violin: body, waist, neck, scroll, f-holes and bow
       g.setColor(new Color(176, 104, 58));
@@ -211,7 +251,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 113})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))

@@ -24,7 +24,7 @@ public final class InstrumentSoundTest {
   }
   public static void main(String[] args) throws Exception {
     check(Arrays.equals(Arrays.copyOf(MMM.PROGRAMS,4),new int[]{0,33,24,128}),"Four surface instruments come first");
-    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
+    check(Arrays.equals(Arrays.copyOfRange(MMM.PROGRAMS,4,MMM.PROGRAMS.length),new int[]{27,4,12,40,73,56,81,46,43,113}) && MMM.INSTRUMENT_NAMES.length==MMM.PROGRAMS.length,"Melodic GM instruments follow with names");
     for(int p:MMM.PROGRAMS)check(!ArtAssets.instrumentName(p).startsWith("MIDI 악기"),"Every listed instrument has a Korean name "+p);
     check(ArtAssets.instrumentName(33).equals("베이스") && ArtAssets.instrumentName(128).equals("드럼"),"Instrument names match sounds");
     Sequence exported=MidiEngine.sequence(List.of(new MidiEngine.Part(phrase(128,36),0,2,100),new MidiEngine.Part(phrase(33,28),0,3,100)),1920);
@@ -77,6 +77,18 @@ public final class InstrumentSoundTest {
         && Arrays.equals(InstrumentView.violinPlace(83),new int[]{3,7}) && Arrays.equals(InstrumentView.violinPlace(69),new int[]{2,0}),
         "Violin: G3 open G, E4 D-string 1, C#5 A-string high 2, C4 G-string 3, B5 E-string 4, A4 open A");
     check(InstrumentView.violinPlace(54)==null && InstrumentView.violinPlace(84)==null,"Violin first position covers G3–B5");
+    // Harp: C strings red, F strings dark, sharps on the string below with that letter's pedal down
+    check(InstrumentView.harpStringColor(60).getRed()>150 && InstrumentView.harpStringColor(65).getBlue()>InstrumentView.harpStringColor(65).getRed()
+        && !InstrumentView.harpStringColor(62).equals(InstrumentView.harpStringColor(60)) && !InstrumentView.harpStringColor(62).equals(InstrumentView.harpStringColor(65))
+        && InstrumentView.harpStringColor(62).equals(InstrumentView.harpStringColor(67)),"Harp: red C, dark F, one plain colour for the others");
+    check(InstrumentView.harpString(61)==60 && InstrumentView.harpPedal(61).equals("C") && InstrumentView.harpPedal(64).isEmpty(),"Harp: C# is the C string with the C pedal down");
+    // Contrabass E1 A1 D2 G2
+    check(Arrays.equals(InstrumentView.contrabassPlace(28),new int[]{0,0}) && Arrays.equals(InstrumentView.contrabassPlace(33),new int[]{1,0})
+        && Arrays.equals(InstrumentView.contrabassPlace(36),new int[]{1,3}) && Arrays.equals(InstrumentView.contrabassPlace(50),new int[]{3,7}),"Contrabass: open E1, open A1, C2 on A string, D3 on G string");
+    // Kkwaenggwari: three strokes on keys A S D
+    Kkwaenggwari gong=new Kkwaenggwari(x->{},x->{});
+    check(gong.keyDown(java.awt.event.KeyEvent.VK_A)&&gong.keyUp(java.awt.event.KeyEvent.VK_A)&&Kkwaenggwari.strokeName(Kkwaenggwari.OPEN).equals("갱")
+        &&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED).equals("지")&&Kkwaenggwari.strokeName(Kkwaenggwari.DAMPED_ACCENT).equals("깻"),"Kkwaenggwari plays 갱 지 깻");
     check(MMM.guitarProgram(24) && MMM.guitarProgram(27) && !MMM.guitarProgram(33),"Electric guitar plays on the guitar fretboard");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");

@@ -155,6 +155,11 @@ public final class FeatureTest {
     Phrase guitarBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 27, "", List.of(new NoteEvent(0, 480, 40, 90)));
     check(ScorePanel.clef(guitarBar) == ScorePanel.Clef.GUITAR && ScorePanel.position(guitarBar, 40) == -5
         && ScorePanel.position(guitarBar, 64) == 9, "guitar written an octave up: low E below three ledger lines, high E on the top space");
+    Phrase contrabassBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 43, "", List.of(new NoteEvent(0, 480, 28, 90)));
+    check(ScorePanel.clef(contrabassBar) == ScorePanel.Clef.BASS_GUITAR && ScorePanel.position(contrabassBar, 28) == 0, "contrabass written an octave up: open E on the first ledger below the bass staff");
+    Phrase gongBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, Kkwaenggwari.PROGRAM, "", List.of(new NoteEvent(0, 480, Kkwaenggwari.OPEN, 90)));
+    check(ScorePanel.clef(gongBar) == ScorePanel.Clef.PERCUSSION && ScorePanel.position(gongBar, Kkwaenggwari.OPEN) == 6 && ScorePanel.position(gongBar, Kkwaenggwari.DAMPED) == 6,
+        "kkwaenggwari written on one percussion line");
     int[][] drumKey = {{36, 3}, {38, 7}, {41, 5}, {45, 8}, {48, 9}, {42, 11}, {51, 10}, {49, 12}};
     boolean drumsStandard = true;
     for (int[] k : drumKey) drumsStandard &= ScorePanel.position(drumBar, k[0]) == k[1];
