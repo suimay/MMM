@@ -14,8 +14,8 @@ MMM의 기존 Spring Boot 서버를 Cloudflare Quick Tunnel의 HTTPS 주소로 �
 
 ## 초대받는 사람
 
-1. 호스트와 같은 버전의 MMM 앱과 Java 21 이상을 준비한다. Windows 실행 묶음의 ZIP은 전체를 풀어야 한다.
-2. **`join-server.cmd`**를 더블클릭하고 전달받은 `https://…trycloudflare.com` 주소를 붙여 넣는다. 서버 연결을 확인하면 로그인 화면이 열린다. 소스의 macOS 클라이언트는 `app/connect.command`를 사용한다.
+1. 호스트와 같은 버전의 MMM 앱과 Java 21 이상을 준비한다. 운영체제에 맞는 접속용 ZIP 전체를 푼다.
+2. Windows는 **`join-server.cmd`**, 맥은 **`connect.command`**를 실행하고 전달받은 `https://…trycloudflare.com` 주소를 붙여 넣는다. 서버 연결을 확인하면 로그인 화면이 열린다. 소스의 macOS 클라이언트는 기존 `app/connect.command`를 사용한다. [맥 실행 안내](MAC-CLIENT.md).
 3. 이 서버에 가입하거나 기존 서버 계정으로 로그인한다.
 4. 곡 보관함의 **초대 참여**에서 초대 코드를 입력하면 해당 공동 곡 화면으로 바로 이동한다. 오늘 날짜와 내 파트가 선택된다.
 5. 공동 곡 화면은 약 **2초마다 자동 갱신**한다. 새로운 참여자와 저장·수정·탈퇴가 새로고침을 누르지 않아도 표시된다. 각자 오늘 기록을 저장하면 다른 참여자의 열린 공동 곡에도 반영된다.

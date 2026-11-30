@@ -12,3 +12,4 @@ docs/VERIFICATION-v1.md
 *.properties.*
 .env
 .env.*
+__pycache__/

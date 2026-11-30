@@ -41,6 +41,8 @@ Java 21을 권장합니다. Java 21로 빌드·전체 검사했고, 패키지 �
 
 서버 설정과 API는 [원격 개발·실행 안내](REMOTE.md), 편집 조작은 [앱 사용법](app/README.md)을 확인하세요.
 
+접속용 배포 파일은 Windows의 **`MMM-client-Windows.zip`**, 맥의 **`MMM-client-macOS.zip`**을 사용합니다. 맥은 기존 **`connect.command`**, Windows는 **`join-server.cmd`**로 같은 서버에 연결합니다. 서버를 다시 열 필요는 없습니다. 최신 소스를 빌드한 뒤 `python3 app/package_client.py --platform all`로 두 묶음을 만들 수 있습니다. [맥 실행과 배포 안내](app/docs/MAC-CLIENT.md)를 참고하세요.
+
 ## 빌드와 검증
 
 ```powershell
