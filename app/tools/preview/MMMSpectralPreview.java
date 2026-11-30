@@ -15,8 +15,8 @@ public class MMMSpectralPreview {
         BufferedImage image=new BufferedImage(1280,1000,BufferedImage.TYPE_INT_RGB);
         Graphics2D g=Theme.graphics(image.createGraphics());
         g.setColor(Theme.PAPER);g.fillRect(0,0,1280,1000);
-        g.setFont(Theme.font(34,true));g.setColor(Theme.INK);g.drawString("악기에서 가져온 옅은 단색",46,64);
-        g.setFont(Theme.font(15,false));g.setColor(Theme.MUTED);g.drawString("실제 Swing 렌더링 · 음 덩어리만 단색으로 · 선택·재생 중에도 같은 내부 색",46,99);
+        g.setFont(Theme.font(34,true));g.setColor(Theme.INK);g.drawString("빛이 스며드는 음",46,64);
+        g.setFont(Theme.font(15,false));g.setColor(Theme.MUTED);g.drawString("실제 Swing 렌더링 · 악기별 한 색 계열 · 선택과 재생은 빛나는 테두리",46,99);
         String[] names={"PIANO  /  피아노","BASS  /  베이스","GUITAR  /  기타","DRUMS  /  드럼"};
         String[] words={"건반의 은회색 · #C5CDD6","차콜 바디를 밝힌 회색 · #B4B3BE","밝은 목재색 · #E4C49F","드럼 셸의 흐린 코럴 · #DBB2A9"};
         int[] programs={0,33,24,Model.DRUMS};

@@ -1,6 +1,77 @@
 # MMM visual design iterations
 
-## Current direction: previous interface + soft solid note colours — 2026-11-30
+## Final direction: pearlescent notes in one hue family per instrument — 2026-11-30
+
+The user approved the image-first pearlescent proposal and explicitly requested implementation,
+commits, a merge into `main` and a runnable final build. The approved qualities are a gently
+translucent face, continuous same-hue colour changes, a varying luminous rim and a small amount
+of coloured light beneath it. A single hue family does not mean a uniform flat fill.
+
+### Implementation
+
+- `SoundShape` renders the existing note contour using a vertical frosted gradient, broad
+  upper-left light, clipped inner-rim lighting and a narrow same-hue light spill below the note.
+- Piano retains silver-blue, bass smoky grey-lilac, guitar maple/champagne, drums shell coral,
+  and existing bell programs pale silver-green. Highlights mix that family with white; there
+  is no rainbow, diagonal reflection stripe or independently painted colour cloud.
+- Selection and playback brighten the perimeter. A fine inner boundary keeps selection
+  identifiable during playback and preserves the separation of overlapping chord tones.
+- Light is scaled down for short notes and small views. Miniatures clip their drawing to the
+  existing allotted rectangle, so extreme pitches cannot spill light into neighbouring cells.
+- Backgrounds, buttons, knob, instrument surfaces and all other production classes remain
+  unchanged from the preceding soft-colour candidate. Compared with that candidate, the
+  only changed production file is `SoundShape.java`.
+
+The note geometry, time/pitch/velocity mapping, hit testing and handles are unchanged. Rendering
+reads existing instrument values without changing them. Server/shared code, model, MIDI,
+storage, input handlers and build configuration remain identical to baseline `90d736e`.
+
+### Actual implementation evidence
+
+The images below are rendered by the final Swing code, not generated design concepts. They
+use fixed review layouts and must not be presented as screenshots of the complete application.
+The packaged macOS review application was also opened and visually inspected: the actual
+piano performance screen displayed the new translucent notes over its grid with existing
+buttons, knob, keyboard and layout intact. That launch used isolated local sample data.
+
+![Final instrument materials and state rendering](iteration-05-pearl.png)
+
+![Final editor components](editor-pearl-components.png)
+
+### Verification and development record
+
+- Final JDK 21 `sh app/build.sh`: **640 checks passed**. No existing test was weakened.
+- The first implementation exposed an unwanted diagonal band on elongated notes; the face
+  gradient was changed to a vertical axis before the implementation commit.
+- A later lower-rim light refinement caused the existing `PitchRangeTest` to detect drawing
+  outside miniature bounds. Clipping the drawing copy to the miniature cell resolved it,
+  and the complete suite then passed again.
+- Independent review checked rendering-only scope, caller graphics state, inherited alpha
+  and clip, empty/minimum shapes and extreme-pitch miniature bounds. Temporary probes were
+  kept outside production code.
+- GitHub push and PR verification for `8bfea824` both passed. The workflow executes
+  `mvn verify`, including the client checks and PostgreSQL API tests.
+- `git diff --check` passed. This is not evidence of audible quality or a rehearsal against
+  the team's deployed server; those were not claimed or modified.
+- `30180f05`: implement the approved material and luminous state contours.
+- `8bfea824`: refine same-hue lower-rim light and contain miniature rendering.
+- This documentation commit stores the final actual-component evidence and review history.
+
+### Reproduce the final component images
+
+```sh
+sh app/build.sh
+mkdir -p /tmp/mmm-pearl-preview
+javac --release 21 -encoding UTF-8 -cp app/build/classes -d /tmp/mmm-pearl-preview app/tools/preview/MMMSpectralPreview.java app/tools/preview/MMMEditorPreview.java
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-pearl-preview mmm.MMMSpectralPreview /tmp/mmm-pearl-preview/notes.png
+java -Djava.awt.headless=true -cp app/build/classes:/tmp/mmm-pearl-preview mmm.MMMEditorPreview /tmp/mmm-pearl-preview/editor.png '최종 진주빛 질감 · 실제 앱 컴포넌트' 0
+```
+
+Earlier proposals below remain archived rather than being erased or presented as current.
+
+---
+
+## Archived direction: previous interface + soft solid note colours — 2026-11-30
 
 After comparing the gradient and fully flat versions, the user requested the previous interface
 back, with **only the note blobs** changed to gentle single colours inspired by the instruments.
