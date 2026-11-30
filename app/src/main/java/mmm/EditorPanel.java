@@ -426,7 +426,7 @@ public final class EditorPanel extends JPanel {
       arrow.setFont(Theme.font(26,false));arrow.setPreferredSize(new Dimension(38,84));arrow.setFocusable(false);
     }
     Runnable updateRange=()->{
-      if(instrumentProgram()!=33 && instrumentProgram()!=24 && instrumentProgram()!=Model.DRUMS)
+      if(instrumentProgram()!=33 && !MMM.guitarProgram(instrumentProgram()) && instrumentProgram()!=Model.DRUMS)
         keyboardRange.setText((instrumentProgram()==0?"":ArtAssets.instrumentName(instrumentProgram())+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
       lower.setEnabled(piano.canShift(-1));higher.setEnabled(piano.canShift(1));
     };
@@ -683,7 +683,7 @@ public final class EditorPanel extends JPanel {
   private void togglePerformance(){stop();performanceView=!performanceView;updatePerformance();}
   private void updatePerformance() {
     if(stage==null || keyboard==null)return;
-    int program=instrumentProgram();boolean special=program==33||program==24||program==Model.DRUMS;
+    int program=instrumentProgram();boolean special=program==33||MMM.guitarProgram(program)||program==Model.DRUMS;guitar.setElectric(program==27);
     keyboard.setVisible(!special);performanceToggle.setVisible(special);viewLabel.setVisible(special);if(performanceToggle.getParent()!=null)performanceToggle.getParent().setVisible(special);viewLabel.setText(performanceView?"지금은 연주 화면이에요 ·":"지금은 음 편집 화면이에요 ·");performanceToggle.setText(performanceView?"음 편집":"연주 화면");performanceToggle.setToolTipText(performanceView?"소리 덩어리를 눌러 길이와 세기를 다듬어요":"악기를 직접 눌러 연주해요");
     newTake.setVisible(true);
     pentatonic.setEnabled(!special);
@@ -692,12 +692,12 @@ public final class EditorPanel extends JPanel {
     ((CardLayout)pitchControls.getLayout()).show(pitchControls,program==Model.DRUMS?"drum":"pitch");
     if(pitchCaption!=null)pitchCaption.setText(program==Model.DRUMS?"타악기":"높낮이");
     ((CardLayout)stage.getLayout()).show(stage,special&&performanceView?"performance":"notes");
-    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":program==24?"guitar":"drums");
+    if(special)((CardLayout)performances.getLayout()).show(performances,program==33?"bass":MMM.guitarProgram(program)?"guitar":"drums");
     if(program==Model.DRUMS)status.setText("드럼을 클릭하거나 A S D F G H J K L · 단계 입력은 한 번에 1/4박");
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("누르면 바로 그림이 생겨요 · 누른 만큼 길게 · 떼면 1/4박 단위로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==24?"기타 · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
     select(canvas.selected);
     revalidate();repaint();
   }
@@ -709,7 +709,7 @@ public final class EditorPanel extends JPanel {
   };
   private KeyPlayable activeSurface() {
     int program=instrumentProgram();
-    return program==33?bass:program==24?guitar:program==Model.DRUMS?drums:piano;
+    return program==33?bass:MMM.guitarProgram(program)?guitar:program==Model.DRUMS?drums:piano;
   }
   private void releaseKeys() {
     for(KeyPlayable surface:new KeyPlayable[]{piano,bass,guitar,drums})if(surface!=null)surface.releaseAll();
@@ -745,7 +745,7 @@ public final class EditorPanel extends JPanel {
   }
   private void focusInstrument() {
     int program=instrumentProgram();
-    if(program==33)bass.requestFocusInWindow();else if(program==24)guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else piano.requestFocusInWindow();
+    if(program==33)bass.requestFocusInWindow();else if(MMM.guitarProgram(program))guitar.requestFocusInWindow();else if(program==Model.DRUMS)drums.requestFocusInWindow();else piano.requestFocusInWindow();
   }
   private void press(int p) {pressGroup(new int[]{p});}
   private void pressGroup(int[] pitches) {

@@ -22,6 +22,7 @@ public final class ArtAssets {
       case Model.DRUMS -> "드럼";
       case 12 -> "마림바";
       case 24 -> "기타";
+      case 27 -> "일렉 기타";
       case 10 -> "오르골";
       case 4 -> "일렉 피아노";
       case 48 -> "스트링";
@@ -100,15 +101,16 @@ public final class ArtAssets {
         g.setColor(Theme.INK);g.drawOval(drum[0]-drum[2]/2,drum[1]-drum[2]/3,drum[2],drum[2]*2/3);
       }
       g.setColor(new Color(213,180,87));g.fillOval(17,35,51,27);g.fillOval(126,35,51,27);g.fillOval(17,80,40,22);
-    } else if (program == 24 || program == 33) {
+    } else if (program == 24 || program == 33 || program == 27) {
       g.rotate(-.55, 96, 96);
-      g.setColor(program==33?new Color(151,79,37):new Color(191, 130, 81));
+      g.setColor(program==33?new Color(151,79,37):program==27?new Color(168,44,38):new Color(191, 130, 81));
       g.fillOval(39, 83, 89, 89);
       g.fillOval(48, 58, 71, 71);
       g.setColor(Theme.INK);
       g.fillRoundRect(75, 19, 18, 94, 5, 5);
-      if(program==24)g.fillOval(69, 96, 31, 31);else {g.fillRect(67,109,35,6);g.fillRect(67,127,35,6);}
+      if(program==24)g.fillOval(69, 96, 31, 31);else if(program==27){}else {g.fillRect(67,109,35,6);g.fillRect(67,127,35,6);}
       g.setColor(Theme.SURFACE);
+      if (program == 27) { g.setColor(Theme.SURFACE); g.fillRect(67, 112, 35, 6); g.fillRect(67, 130, 35, 6); }
       for (int i = 0; i < (program==33?4:6); i++) g.drawLine(77 + i * 3, 23, 77 + i * 3, 146);
     } else if (program == 12) {
       for (int i = 0; i < 7; i++) {
@@ -208,7 +210,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 10, 33, Model.DRUMS, 4, 48, 73, 56, 81})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 48, 73, 56, 81})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))
