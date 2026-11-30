@@ -50,6 +50,14 @@ public final class InstrumentSoundTest {
     check(messages.stream().filter(m->m.getCommand()==ShortMessage.NOTE_OFF).count()==1,"Last drummer releases the shared note once");
     JComboBox<String> choices=new JComboBox<>(MMM.INSTRUMENT_NAMES);MMM.selectInstrument(choices,10);
     check(MMM.instrumentProgram(choices)==10 && choices.getItemCount()==MMM.PROGRAMS.length+1,"Legacy music-box records preserve their original sound");
+    Piano marimba=new Piano(()->false,x->{},x->{});marimba.setSize(1100,160);marimba.setMarimba(true);
+    java.lang.reflect.Method at=Piano.class.getDeclaredMethod("physicalAt",java.awt.Point.class),
+        front=Piano.class.getDeclaredMethod("whiteBounds",int.class),back=Piano.class.getDeclaredMethod("blackBounds",int.class);
+    at.setAccessible(true);front.setAccessible(true);back.setAccessible(true);
+    java.awt.Rectangle c4=(java.awt.Rectangle)front.invoke(marimba,0),c5=(java.awt.Rectangle)front.invoke(marimba,7),cs4=(java.awt.Rectangle)back.invoke(marimba,0);
+    check((int)at.invoke(marimba,new java.awt.Point((int)c4.getCenterX(),(int)c4.getCenterY()))==marimba.firstPitch()
+        && (int)at.invoke(marimba,new java.awt.Point((int)cs4.getCenterX(),(int)cs4.getCenterY()))==marimba.firstPitch()+1,"Marimba bars play the pitch drawn on them (front naturals, back sharps)");
+    check(c4.height>c5.height && cs4.y+cs4.height<=c4.y,"Marimba bars get shorter going up and the sharp row sits behind the naturals");
     check(MMM.guitarProgram(24) && MMM.guitarProgram(27) && !MMM.guitarProgram(33),"Electric guitar plays on the guitar fretboard");
     MMM.selectInstrument(choices,10);check(MMM.instrumentProgram(choices)==10,"Legacy music-box records preserve their original sound");
     new Settings(50,Model.DRUMS,true);check(phrase(Model.DRUMS,38).instrument()==128,"Percussion persists as a distinct instrument");
