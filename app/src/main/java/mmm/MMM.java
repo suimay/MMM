@@ -765,7 +765,8 @@ public final class MMM extends JFrame {
           tabs.addChangeListener(e->libraryTab=tabs.getSelectedIndex());
           JPanel libraryActions = Theme.row(
               Theme.secondary("새 곡 만들기", this::createDialog),
-              Theme.button("초대 코드로 참여", () -> inviteDialog(null)));
+              Theme.button("초대 코드로 참여", () -> inviteDialog(null)),
+              Theme.button("곡 삭제", () -> chooseSongToDelete(songs)));
           libraryActions.setName("library-actions");
           JPanel libraryTop = new JPanel(new BorderLayout());
           libraryTop.setBorder(new EmptyBorder(0, 0, 8, 0));
@@ -1142,6 +1143,20 @@ public final class MMM extends JFrame {
   private void placeholder(boolean management) {
     if (management) manageSong();
     else score();
+  }
+
+  private void chooseSongToDelete(List<Song> songs) {
+    List<Song> mine = songs.stream().filter(x -> x.owner().equals(service.user())).toList();
+    if (mine.isEmpty()) {
+      JOptionPane.showMessageDialog(this, "내가 만든 곡이 없어요. 곡은 만든 사람만 삭제할 수 있어요.", "D05 · 곡 삭제", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    JComboBox<String> pick = new JComboBox<>(mine.stream().map(x -> (x.shared() ? "함께 곡 · " : "개인 곡 · ") + x.name()).toArray(String[]::new));
+    JPanel p = Theme.column();
+    p.add(new JLabel("삭제할 곡을 고르세요. 내가 만든 곡만 보여요."));
+    p.add(pick);
+    if (JOptionPane.showConfirmDialog(this, p, "D05 · 곡 삭제", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION)
+      deleteSongDialog(mine.get(pick.getSelectedIndex()));
   }
 
   private void deleteSongDialog(Song song) {
