@@ -1455,6 +1455,11 @@ public final class MMM extends JFrame {
                   current.shared() ? "이 파트 MIDI" : "MIDI 내보내기",
                   () -> exportMidi(weekParts(records, author), 7 * Model.BAR, current.bpm())));
           if (band) controls.remove(controls.getComponentCount() - 1);
+          if (!band)
+            controls.add(
+                Theme.button(
+                    current.shared() ? "이 파트 WAV" : "WAV 내보내기",
+                    () -> exportWav(weekParts(records, author), 7 * Model.BAR, current.bpm())));
           if (current.shared())
             controls.add(
                 Theme.button(
@@ -1463,6 +1468,15 @@ public final class MMM extends JFrame {
                       List<MidiEngine.Part> all = new ArrayList<>();
                       for (EnsembleData.Member m : currentMembers) all.addAll(weekParts(records, m.id()));
                       exportMidi(all, 7 * Model.BAR, current.bpm());
+                    }));
+          if (current.shared())
+            controls.add(
+                Theme.button(
+                    "전체 합주 WAV",
+                    () -> {
+                      List<MidiEngine.Part> all = new ArrayList<>();
+                      for (EnsembleData.Member m : currentMembers) all.addAll(weekParts(records, m.id()));
+                      exportWav(all, 7 * Model.BAR, current.bpm());
                     }));
           controls.add(Theme.button("주간으로", this::week));
           p.add(controls, BorderLayout.SOUTH);
@@ -1488,6 +1502,34 @@ public final class MMM extends JFrame {
       if (f != null) parts.add(new MidiEngine.Part(f, d * Model.BAR, 0, 100));
     }
     return parts;
+  }
+
+  /** Saves the week as a WAV sound file that plays anywhere (phones, messengers). */
+  public void exportWav(List<MidiEngine.Part> parts, int length, int bpm) {
+    stopSound();
+    if (parts.isEmpty()) {
+      JOptionPane.showMessageDialog(this, "이 주에는 아직 소리 기록이 없어요.", "소리 파일 내보내기", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    JFileChooser chooser = new JFileChooser();
+    chooser.setDialogTitle("소리 파일(WAV) 내보내기");
+    chooser.setSelectedFile(new java.io.File((current == null ? "MMM" : current.name()) + ".wav"));
+    chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("소리 파일 (*.wav)", "wav"));
+    if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+    Path chosen = chooser.getSelectedFile().toPath();
+    if (!chosen.toString().toLowerCase(Locale.ROOT).endsWith(".wav"))
+      chosen = chosen.resolveSibling(chosen.getFileName() + ".wav");
+    final Path path = chosen;
+    if (Files.exists(path)
+        && JOptionPane.showConfirmDialog(this, "같은 이름의 소리 파일을 덮어쓸까요?", "파일 확인", JOptionPane.OK_CANCEL_OPTION)
+            != JOptionPane.OK_OPTION) return;
+    work(
+        () -> {
+          WavExport.export(path, parts, length, bpm);
+          return null;
+        },
+        v -> JOptionPane.showMessageDialog(this, "소리 파일을 저장했어요. 휴대폰이나 메신저에서도 바로 들을 수 있어요.\n" + path,
+            "내보내기 완료", JOptionPane.INFORMATION_MESSAGE));
   }
 
   public void exportMidi(List<MidiEngine.Part> parts, int length, int bpm) {
