@@ -23,6 +23,13 @@ public final class MidiEngine implements AutoCloseable {
       router=new PlaybackRouter(synth.getReceiver());
       sequencer.getTransmitter().setReceiver(router);
       status = "MIDI 준비됨";
+      Synthesizer opened = synth;
+      Thread sampled = new Thread(() -> {
+        boolean ok = SoundLibrary.apply(opened);
+        System.out.println("MMM_AUDIO soundbank=" + (ok ? SoundLibrary.name() : "built-in"));
+      }, "mmm-soundbank");
+      sampled.setDaemon(true);
+      sampled.start();
       System.out.println("MMM_AUDIO provider=" + synth.getDeviceInfo().getName()
           + " reportedLatencyUs=" + synth.getLatency() + " adaptiveQueue=" + (interactive ? "false" : "provider-default"));
     } catch (Exception e) {
