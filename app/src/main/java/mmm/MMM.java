@@ -1323,7 +1323,18 @@ public final class MMM extends JFrame {
         () -> service.phrases(current.id()),
         records -> {
           List<Phrase> bars = new ArrayList<>();
-          for (int d = 0; d < 7; d++) {
+          boolean band = author == null;
+          for (int d = 0; d < 7 && band; d++) {
+            LocalDate day = week.plusDays(d);
+            int before = bars.size();
+            for (EnsembleData.Member m : currentMembers) {
+              Phrase f = find(records, m.id(), day);
+              if (f != null) bars.add(f);
+            }
+            if (bars.size() == before)
+              bars.add(new Phrase(current.id(), "모두", day, 0, current.bpm(), current.instrument(), "쉼 한 마디", List.of()));
+          }
+          for (int d = 0; d < 7 && !band; d++) {
             LocalDate day = week.plusDays(d);
             Phrase f = find(records, author, day);
             bars.add(
@@ -1339,11 +1350,11 @@ public final class MMM extends JFrame {
                         "쉼 한 마디",
                         List.of()));
           }
-          String who = memberName(author);
+          String who = band ? "전체 합주" : memberName(author);
           String title = current.shared() ? current.name() + " · " + who : current.name();
           ScorePanel sheet = new ScorePanel(title, bars);
           JPanel p = Theme.page("S11", "악보·출력",
-              (current.shared() ? who + "의 주간 파트" : "내 주간 기록")
+              (band ? "전체 합주 · 날짜마다 참여자 파트를 차례로" : current.shared() ? who + "의 주간 파트" : "내 주간 기록")
                   + " · 시간 비례 오선보 · 선과 숫자는 실제 음 길이, 빈 시간은 쉼");
           p.add(new JScrollPane(sheet));
           JComboBox<String> zoom = new JComboBox<>(new String[] {"75%", "100%", "125%", "150%"});
@@ -1352,12 +1363,14 @@ public final class MMM extends JFrame {
               e -> sheet.zoom(new double[] {.75, 1, 1.25, 1.5}[zoom.getSelectedIndex()]));
           JPanel controls = Theme.row();
           if (current.shared() && !currentMembers.isEmpty()) {
-            JComboBox<String> part =
-                new JComboBox<>(currentMembers.stream().map(m -> memberName(m.id())).toArray(String[]::new));
+            List<String> labels = new ArrayList<>();
+            labels.add("전체 합주");
+            for (EnsembleData.Member m : currentMembers) labels.add(memberName(m.id()));
+            JComboBox<String> part = new JComboBox<>(labels.toArray(String[]::new));
             for (int k = 0; k < currentMembers.size(); k++)
-              if (currentMembers.get(k).id().equals(author)) part.setSelectedIndex(k);
+              if (currentMembers.get(k).id().equals(author)) part.setSelectedIndex(k + 1);
             part.setName("score-part");
-            part.addActionListener(e -> score(currentMembers.get(part.getSelectedIndex()).id()));
+            part.addActionListener(e -> score(part.getSelectedIndex() == 0 ? null : currentMembers.get(part.getSelectedIndex() - 1).id()));
             controls.add(new JLabel("파트"));
             controls.add(part);
           }
@@ -1382,6 +1395,7 @@ public final class MMM extends JFrame {
               Theme.button(
                   current.shared() ? "이 파트 MIDI" : "MIDI 내보내기",
                   () -> exportMidi(weekParts(records, author), 7 * Model.BAR, current.bpm())));
+          if (band) controls.remove(controls.getComponentCount() - 1);
           if (current.shared())
             controls.add(
                 Theme.button(

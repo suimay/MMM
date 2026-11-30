@@ -99,6 +99,8 @@ public final class ScorePanel extends JPanel implements Printable {
             + "  ·  "
             + phrase.author()
             + "  ·  "
+            + ArtAssets.instrumentName(phrase.instrument())
+            + "  ·  "
             + phrase.bpm()
             + " BPM",
         25,
