@@ -9,10 +9,9 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * The 보컬 instrument: a singer drawn in a few calm lines and a voice ladder beside her. Press a rung
- * (or A–K, W E T Y U) and she sings that pitch; her mouth takes the shape of the chosen sound —
- * 아 open, 우 rounded, 뚜 and 두 a short pop — her brows lift on high notes and rings of sound leave
- * her lips while the note lasts. The four sounds are chosen under her, or with the keys 1 2 3 4.
+ * The 보컬 instrument: a little singing microphone and a voice ladder beside it. Press a rung (or
+ * A–K, W E T Y U) and it sings that pitch with the chosen sound — 아, 우, 뚜 or 두 — picked at the
+ * left or with the keys 1 2 3 4.
  */
 public final class VoiceSurface extends MelodicSurface {
   public static final int[] PROGRAMS = {52, 53, 54, 55};
@@ -135,96 +134,85 @@ public final class VoiceSurface extends MelodicSurface {
   }
 
   /**
-   * A singer in profile, drawn as a single clean line facing the voice ladder. The jaw drops for
-   * 아, the lips push forward and round for 우, and 뚜 / 두 open briefly; brows lift on high notes.
+   * The singer is a retro ribbon microphone with a calm face on its grille. While it sings its eyes
+   * close, its mouth takes the shape of the sound (아 wide, 우 small and round, 뚜 / 두 a quick
+   * pop), it rises a little on high notes and sound waves travel toward the ladder.
    */
   private void paintSinger(Graphics2D g) {
-    double s = Math.min(1.3, Math.max(0.72, (getHeight() - 110) / 250.0));
-    double cx = faceX() - 10 * s, cy = (getHeight() - 60) / 2.0 + 30;
+    double s = Math.min(1.35, Math.max(0.7, (getHeight() - 110) / 240.0));
     int sound = soundIndex();
     float lift = shown < 0 ? 0 : (float) Math.max(-1, Math.min(1, (shown - 66) / 14.0));
+    double cx = faceX(), cy = (getHeight() - 60) / 2.0 + 18 - 8 * s * lift * open;
     double popAge = (System.nanoTime() - attack) / 1e9;
-    double pop = sound >= 2 ? Math.max(0.45, 1 - popAge * 2.2) : 1;
-    double drop = open * pop * (sound == 0 ? 20 : sound == 1 ? 6 : 11);
-    double pout = open * (sound == 1 ? 7 : sound >= 2 ? 3 : 1);
-    Color ink = new Color(54, 48, 44);
-    Stroke main = new BasicStroke((float) (2.6 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    Stroke fine = new BasicStroke((float) (1.5 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    java.util.function.DoubleUnaryOperator X = v -> cx + v * s, Y = v -> cy + v * s;
-    // warm glow while singing
+    double pop = sound >= 2 ? Math.max(0.55, 1 - popAge * 2.2) : 1;
+    Color ink = new Color(44, 40, 38);
     if (open > 0.02f) {
-      g.setPaint(new RadialGradientPaint(new Point2D.Double(X.applyAsDouble(60), Y.applyAsDouble(46)), (float) (170 * s), new float[] {0f, 1f},
-          new Color[] {new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(), (int) (46 * open)), new Color(255, 255, 255, 0)}));
-      g.fill(new Ellipse2D.Double(X.applyAsDouble(-110), Y.applyAsDouble(-124), 340 * s, 340 * s));
+      g.setPaint(new RadialGradientPaint(new Point2D.Double(cx, cy), (float) (160 * s), new float[] {0f, 1f},
+          new Color[] {new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(), (int) (52 * open)), new Color(255, 255, 255, 0)}));
+      g.fill(new Ellipse2D.Double(cx - 160 * s, cy - 160 * s, 320 * s, 320 * s));
     }
-    // back of the head: one clean line from the forehead over the crown to the nape
+    // stand: yoke, stem and base (the stand stays put while the head rises)
+    double standY = (getHeight() - 60) / 2.0 + 18;
+    g.setColor(new Color(60, 58, 64));
+    g.setStroke(new BasicStroke((float) (8 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    g.draw(new Line2D.Double(cx, standY + 92 * s, cx, standY + 140 * s));
+    g.fill(new RoundRectangle2D.Double(cx - 48 * s, standY + 136 * s, 96 * s, 14 * s, 12 * s, 12 * s));
+    g.draw(new Arc2D.Double(cx - 86 * s, standY - 40 * s, 172 * s, 150 * s, 200, 140, Arc2D.OPEN));
+    // body with its grille
+    RoundRectangle2D body = new RoundRectangle2D.Double(cx - 62 * s, cy - 96 * s, 124 * s, 178 * s, 62 * s, 62 * s);
+    g.setPaint(new GradientPaint((float) (cx - 62 * s), 0, new Color(234, 232, 238), (float) (cx + 62 * s), 0, new Color(176, 176, 190)));
+    g.fill(body);
+    Shape clip = g.getClip();
+    g.clip(body);
+    g.setColor(new Color(128, 128, 140));
+    g.setStroke(new BasicStroke((float) (1.3 * s)));
+    for (double y = cy - 96 * s; y < cy + 82 * s; y += 9 * s) g.draw(new Line2D.Double(cx - 62 * s, y, cx + 62 * s, y));
+    g.setColor(new Color(255, 255, 255, 70));
+    g.fill(new RoundRectangle2D.Double(cx - 50 * s, cy - 88 * s, 18 * s, 150 * s, 18 * s, 18 * s));
+    g.setClip(clip);
+    g.setColor(new Color(90, 90, 102));
+    g.setStroke(new BasicStroke((float) (3 * s)));
+    g.draw(body);
+    g.setColor(new Color(196, 96, 90));
+    g.fill(new RoundRectangle2D.Double(cx - 64 * s, cy + 20 * s, 128 * s, 14 * s, 8 * s, 8 * s));
+    // face: eyes, blush and the mouth for the chosen sound
     g.setColor(ink);
-    g.setStroke(main);
-    g.draw(new CubicCurve2D.Double(X.applyAsDouble(14), Y.applyAsDouble(-86), X.applyAsDouble(-30), Y.applyAsDouble(-118), X.applyAsDouble(-104), Y.applyAsDouble(-70),
-        X.applyAsDouble(-88), Y.applyAsDouble(10)));
-    g.draw(new CubicCurve2D.Double(X.applyAsDouble(-88), Y.applyAsDouble(10), X.applyAsDouble(-80), Y.applyAsDouble(50), X.applyAsDouble(-48), Y.applyAsDouble(60),
-        X.applyAsDouble(-40), Y.applyAsDouble(76)));
-    // profile: forehead, brow, nose, lips, chin, jaw
-    g.setColor(ink);
-    g.setStroke(main);
-    Path2D face = new Path2D.Double();
-    face.moveTo(X.applyAsDouble(14), Y.applyAsDouble(-86));
-    face.curveTo(X.applyAsDouble(34), Y.applyAsDouble(-80), X.applyAsDouble(46), Y.applyAsDouble(-56), X.applyAsDouble(48), Y.applyAsDouble(-28));
-    face.quadTo(X.applyAsDouble(50), Y.applyAsDouble(-18), X.applyAsDouble(46), Y.applyAsDouble(-12));
-    face.curveTo(X.applyAsDouble(52), Y.applyAsDouble(2), X.applyAsDouble(66), Y.applyAsDouble(14), X.applyAsDouble(71), Y.applyAsDouble(22));
-    face.quadTo(X.applyAsDouble(74), Y.applyAsDouble(29), X.applyAsDouble(66), Y.applyAsDouble(30));
-    face.quadTo(X.applyAsDouble(60), Y.applyAsDouble(31), X.applyAsDouble(55), Y.applyAsDouble(34));
-    face.curveTo(X.applyAsDouble(55 + pout * 0.5), Y.applyAsDouble(38), X.applyAsDouble(60 + pout), Y.applyAsDouble(40), X.applyAsDouble(58 + pout), Y.applyAsDouble(45));
-    face.quadTo(X.applyAsDouble(55 + pout), Y.applyAsDouble(48), X.applyAsDouble(52 + pout * 0.6), Y.applyAsDouble(49));
-    g.draw(face);
-    Path2D lower = new Path2D.Double();
-    lower.moveTo(X.applyAsDouble(52 + pout * 0.6), Y.applyAsDouble(51 + drop));
-    lower.quadTo(X.applyAsDouble(58 + pout), Y.applyAsDouble(53 + drop), X.applyAsDouble(56 + pout * 0.7), Y.applyAsDouble(59 + drop));
-    lower.quadTo(X.applyAsDouble(53), Y.applyAsDouble(63 + drop), X.applyAsDouble(50), Y.applyAsDouble(66 + drop));
-    lower.curveTo(X.applyAsDouble(56), Y.applyAsDouble(78 + drop), X.applyAsDouble(56), Y.applyAsDouble(92 + drop), X.applyAsDouble(40), Y.applyAsDouble(97 + drop * 0.9));
-    lower.curveTo(X.applyAsDouble(20), Y.applyAsDouble(102 + drop * 0.8), X.applyAsDouble(-6), Y.applyAsDouble(90 + drop * 0.5), X.applyAsDouble(-24), Y.applyAsDouble(40));
-    g.draw(lower);
-    // open mouth: a dark gap between the lips
-    if (drop > 1.2) {
-      Path2D gap = new Path2D.Double();
-      gap.moveTo(X.applyAsDouble(52 + pout * 0.6), Y.applyAsDouble(49));
-      gap.quadTo(X.applyAsDouble(44), Y.applyAsDouble(50 + drop / 2), X.applyAsDouble(52 + pout * 0.6), Y.applyAsDouble(51 + drop));
-      gap.quadTo(X.applyAsDouble(57 + pout), Y.applyAsDouble(50 + drop / 2), X.applyAsDouble(52 + pout * 0.6), Y.applyAsDouble(49));
-      g.setColor(new Color(110, 54, 58));
-      g.fill(gap);
-      g.setColor(ink);
-      g.setStroke(fine);
-      g.draw(gap);
-    } else if (open < 0.05f) { // resting: a small smile at the corner
-      g.setStroke(fine);
-      g.draw(new QuadCurve2D.Double(X.applyAsDouble(46), Y.applyAsDouble(48), X.applyAsDouble(48), Y.applyAsDouble(52), X.applyAsDouble(53), Y.applyAsDouble(50)));
-    }
-    // neck and shoulder
-    g.setColor(ink);
-    g.setStroke(main);
-    g.draw(new CubicCurve2D.Double(X.applyAsDouble(28), Y.applyAsDouble(100 + drop * 0.6), X.applyAsDouble(26), Y.applyAsDouble(124), X.applyAsDouble(30), Y.applyAsDouble(140),
-        X.applyAsDouble(50), Y.applyAsDouble(168)));
-    g.draw(new CubicCurve2D.Double(X.applyAsDouble(-40), Y.applyAsDouble(76), X.applyAsDouble(-42), Y.applyAsDouble(110), X.applyAsDouble(-50), Y.applyAsDouble(140),
-        X.applyAsDouble(-96), Y.applyAsDouble(168)));
-    // brow, eye and lashes
-    double by = -30 - 6 * lift * open;
-    g.setStroke(new BasicStroke((float) (2.2 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-    g.draw(new QuadCurve2D.Double(X.applyAsDouble(18), Y.applyAsDouble(by + 2), X.applyAsDouble(30), Y.applyAsDouble(by - 5), X.applyAsDouble(42), Y.applyAsDouble(by + 1)));
-    g.setStroke(fine);
-    if (open > 0.3f) { // eyes softly closed while singing
-      g.draw(new QuadCurve2D.Double(X.applyAsDouble(22), Y.applyAsDouble(-10), X.applyAsDouble(32), Y.applyAsDouble(-4), X.applyAsDouble(40), Y.applyAsDouble(-10)));
+    g.setStroke(new BasicStroke((float) (3.2 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    double ey = cy - 36 * s;
+    if (open > 0.3f) {
+      g.draw(new Arc2D.Double(cx - 34 * s, ey, 22 * s, 14 * s, 200, 140, Arc2D.OPEN));
+      g.draw(new Arc2D.Double(cx + 12 * s, ey, 22 * s, 14 * s, 200, 140, Arc2D.OPEN));
     } else {
-      g.fill(new Ellipse2D.Double(X.applyAsDouble(30), Y.applyAsDouble(-12), 6 * s, 7 * s));
+      g.fill(new Ellipse2D.Double(cx - 28 * s, ey, 9 * s, 11 * s));
+      g.fill(new Ellipse2D.Double(cx + 19 * s, ey, 9 * s, 11 * s));
     }
-    // sound waves travel forward toward the ladder
+    g.setColor(new Color(236, 160, 150, 120));
+    g.fill(new Ellipse2D.Double(cx - 50 * s, cy - 16 * s, 20 * s, 11 * s));
+    g.fill(new Ellipse2D.Double(cx + 30 * s, cy - 16 * s, 20 * s, 11 * s));
+    if (open < 0.05f) {
+      g.setColor(ink);
+      g.setStroke(new BasicStroke((float) (3.2 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+      g.draw(new QuadCurve2D.Double(cx - 12 * s, cy - 8 * s, cx, cy + 2 * s, cx + 12 * s, cy - 8 * s));
+    } else {
+      double mw = (sound == 0 ? 30 : sound == 1 ? 16 : 24) * open * pop * s, mh = (sound == 0 ? 32 : sound == 1 ? 18 : 24) * open * pop * s;
+      mw = Math.max(mw, 6 * s);
+      mh = Math.max(mh, 5 * s);
+      g.setColor(new Color(110, 50, 56));
+      g.fill(new Ellipse2D.Double(cx - mw / 2, cy - 2 * s - mh / 2 + 6 * s, mw, mh));
+      if (sound == 0 && open > 0.6f) {
+        g.setColor(new Color(214, 110, 116));
+        g.fill(new Ellipse2D.Double(cx - mw * 0.3, cy + 4 * s + mh * 0.05, mw * 0.6, mh * 0.35));
+      }
+    }
+    // sound waves toward the ladder
     if (open > 0.05f) {
-      double mx = X.applyAsDouble(64 + pout), my = Y.applyAsDouble(50 + drop / 2);
+      double mx = cx + 40 * s, my = cy - 2 * s;
       for (int k = 0; k < 3; k++) {
         float t = (phase + k / 3f) % 1f;
-        double r = (16 + 90 * t) * s;
+        double r = (70 + 70 * t) * s;
         g.setColor(new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(), (int) (180 * (1 - t) * open)));
-        g.setStroke(new BasicStroke((float) (2.2 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Arc2D.Double(mx - r, my - r, 2 * r, 2 * r, -40, 80, Arc2D.OPEN));
+        g.setStroke(new BasicStroke((float) (3 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(mx - r, my - r, 2 * r, 2 * r, -35, 70, Arc2D.OPEN));
       }
     }
     // caption
