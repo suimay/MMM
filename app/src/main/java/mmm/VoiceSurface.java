@@ -135,7 +135,7 @@ public final class VoiceSurface extends MelodicSurface {
   }
 
   /**
-   * A singer in profile, drawn as a fine-line illustration facing the voice ladder. The jaw drops for
+   * A singer in profile, drawn as a single clean line facing the voice ladder. The jaw drops for
    * 아, the lips push forward and round for 우, and 뚜 / 두 open briefly; brows lift on high notes.
    */
   private void paintSinger(Graphics2D g) {
@@ -147,10 +147,9 @@ public final class VoiceSurface extends MelodicSurface {
     double pop = sound >= 2 ? Math.max(0.45, 1 - popAge * 2.2) : 1;
     double drop = open * pop * (sound == 0 ? 20 : sound == 1 ? 6 : 11);
     double pout = open * (sound == 1 ? 7 : sound >= 2 ? 3 : 1);
-    Color ink = new Color(54, 48, 44), soft = new Color(54, 48, 44, 120), hairInk = new Color(70, 60, 54);
+    Color ink = new Color(54, 48, 44);
     Stroke main = new BasicStroke((float) (2.6 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     Stroke fine = new BasicStroke((float) (1.5 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    Stroke hairline = new BasicStroke((float) (1.1 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     java.util.function.DoubleUnaryOperator X = v -> cx + v * s, Y = v -> cy + v * s;
     // warm glow while singing
     if (open > 0.02f) {
@@ -158,59 +157,13 @@ public final class VoiceSurface extends MelodicSurface {
           new Color[] {new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(), (int) (46 * open)), new Color(255, 255, 255, 0)}));
       g.fill(new Ellipse2D.Double(X.applyAsDouble(-110), Y.applyAsDouble(-124), 340 * s, 340 * s));
     }
-    // paper-tone face so the lines read as a finished drawing
-    Path2D skin = new Path2D.Double();
-    skin.moveTo(X.applyAsDouble(8), Y.applyAsDouble(-96));
-    skin.curveTo(X.applyAsDouble(32), Y.applyAsDouble(-92), X.applyAsDouble(46), Y.applyAsDouble(-60), X.applyAsDouble(48), Y.applyAsDouble(-28));
-    skin.lineTo(X.applyAsDouble(70), Y.applyAsDouble(24));
-    skin.lineTo(X.applyAsDouble(58 + pout), Y.applyAsDouble(46));
-    skin.lineTo(X.applyAsDouble(56 + pout * 0.7), Y.applyAsDouble(58 + drop));
-    skin.curveTo(X.applyAsDouble(58), Y.applyAsDouble(84 + drop), X.applyAsDouble(46), Y.applyAsDouble(98 + drop), X.applyAsDouble(30), Y.applyAsDouble(98 + drop * 0.8));
-    skin.curveTo(X.applyAsDouble(26), Y.applyAsDouble(124), X.applyAsDouble(30), Y.applyAsDouble(140), X.applyAsDouble(50), Y.applyAsDouble(168));
-    skin.lineTo(X.applyAsDouble(-96), Y.applyAsDouble(168));
-    skin.curveTo(X.applyAsDouble(-50), Y.applyAsDouble(140), X.applyAsDouble(-42), Y.applyAsDouble(110), X.applyAsDouble(-40), Y.applyAsDouble(76));
-    skin.lineTo(X.applyAsDouble(-60), Y.applyAsDouble(30));
-    skin.curveTo(X.applyAsDouble(-82), Y.applyAsDouble(-40), X.applyAsDouble(-50), Y.applyAsDouble(-100), X.applyAsDouble(8), Y.applyAsDouble(-96));
-    skin.closePath();
-    g.setColor(new Color(250, 240, 230));
-    g.fill(skin);
-    // hair: a soft bob drawn with a few flowing strands
-    Path2D hair = new Path2D.Double();
-    hair.moveTo(X.applyAsDouble(30), Y.applyAsDouble(-70));
-    hair.curveTo(X.applyAsDouble(18), Y.applyAsDouble(-112), X.applyAsDouble(-60), Y.applyAsDouble(-118), X.applyAsDouble(-84), Y.applyAsDouble(-60));
-    hair.curveTo(X.applyAsDouble(-104), Y.applyAsDouble(-10), X.applyAsDouble(-92), Y.applyAsDouble(50), X.applyAsDouble(-66), Y.applyAsDouble(76));
-    hair.curveTo(X.applyAsDouble(-58), Y.applyAsDouble(84), X.applyAsDouble(-44), Y.applyAsDouble(84), X.applyAsDouble(-36), Y.applyAsDouble(74));
-    hair.curveTo(X.applyAsDouble(-46), Y.applyAsDouble(40), X.applyAsDouble(-44), Y.applyAsDouble(0), X.applyAsDouble(-22), Y.applyAsDouble(-30));
-    hair.curveTo(X.applyAsDouble(-4), Y.applyAsDouble(-54), X.applyAsDouble(18), Y.applyAsDouble(-54), X.applyAsDouble(30), Y.applyAsDouble(-70));
-    hair.closePath();
-    // a round bun at the back, then the hair, then a light fringe over the forehead
-    Ellipse2D bun = new Ellipse2D.Double(X.applyAsDouble(-112), Y.applyAsDouble(-92), 46 * s, 46 * s);
-    g.setColor(new Color(84, 70, 62));
-    g.fill(bun);
-    g.setColor(hairInk);
-    g.setStroke(fine);
-    g.draw(bun);
-    g.setColor(new Color(84, 70, 62));
-    g.fill(hair);
-    g.setColor(hairInk);
-    g.draw(hair);
-    Path2D fringe = new Path2D.Double();
-    fringe.moveTo(X.applyAsDouble(30), Y.applyAsDouble(-70));
-    fringe.curveTo(X.applyAsDouble(44), Y.applyAsDouble(-62), X.applyAsDouble(46), Y.applyAsDouble(-48), X.applyAsDouble(40), Y.applyAsDouble(-40));
-    fringe.curveTo(X.applyAsDouble(34), Y.applyAsDouble(-52), X.applyAsDouble(20), Y.applyAsDouble(-58), X.applyAsDouble(8), Y.applyAsDouble(-56));
-    fringe.closePath();
-    g.setColor(new Color(84, 70, 62));
-    g.fill(fringe);
-    g.setColor(new Color(150, 132, 120));
-    g.setStroke(hairline);
-    g.draw(new CubicCurve2D.Double(X.applyAsDouble(-98), Y.applyAsDouble(-80), X.applyAsDouble(-90), Y.applyAsDouble(-86), X.applyAsDouble(-80), Y.applyAsDouble(-80), X.applyAsDouble(-76), Y.applyAsDouble(-70)));
-    double[][] strands = {
-      {22, -76, -10, -104, -60, -100, -80, -50}, {10, -64, -24, -90, -70, -76, -82, -20},
-      {-8, -50, -46, -66, -78, -30, -74, 40}, {-24, -36, -56, -30, -70, 20, -56, 70}};
-    g.setColor(new Color(150, 132, 120));
-    for (double[] k : strands)
-      g.draw(new CubicCurve2D.Double(X.applyAsDouble(k[0]), Y.applyAsDouble(k[1]), X.applyAsDouble(k[2]), Y.applyAsDouble(k[3]),
-          X.applyAsDouble(k[4]), Y.applyAsDouble(k[5]), X.applyAsDouble(k[6]), Y.applyAsDouble(k[7])));
+    // back of the head: one clean line from the forehead over the crown to the nape
+    g.setColor(ink);
+    g.setStroke(main);
+    g.draw(new CubicCurve2D.Double(X.applyAsDouble(14), Y.applyAsDouble(-86), X.applyAsDouble(-30), Y.applyAsDouble(-118), X.applyAsDouble(-104), Y.applyAsDouble(-70),
+        X.applyAsDouble(-88), Y.applyAsDouble(10)));
+    g.draw(new CubicCurve2D.Double(X.applyAsDouble(-88), Y.applyAsDouble(10), X.applyAsDouble(-80), Y.applyAsDouble(50), X.applyAsDouble(-48), Y.applyAsDouble(60),
+        X.applyAsDouble(-40), Y.applyAsDouble(76)));
     // profile: forehead, brow, nose, lips, chin, jaw
     g.setColor(ink);
     g.setStroke(main);
@@ -229,7 +182,7 @@ public final class VoiceSurface extends MelodicSurface {
     lower.quadTo(X.applyAsDouble(58 + pout), Y.applyAsDouble(53 + drop), X.applyAsDouble(56 + pout * 0.7), Y.applyAsDouble(59 + drop));
     lower.quadTo(X.applyAsDouble(53), Y.applyAsDouble(63 + drop), X.applyAsDouble(50), Y.applyAsDouble(66 + drop));
     lower.curveTo(X.applyAsDouble(56), Y.applyAsDouble(78 + drop), X.applyAsDouble(56), Y.applyAsDouble(92 + drop), X.applyAsDouble(40), Y.applyAsDouble(97 + drop * 0.9));
-    lower.curveTo(X.applyAsDouble(20), Y.applyAsDouble(102 + drop * 0.8), X.applyAsDouble(-6), Y.applyAsDouble(90 + drop * 0.5), X.applyAsDouble(-20), Y.applyAsDouble(52));
+    lower.curveTo(X.applyAsDouble(20), Y.applyAsDouble(102 + drop * 0.8), X.applyAsDouble(-6), Y.applyAsDouble(90 + drop * 0.5), X.applyAsDouble(-24), Y.applyAsDouble(40));
     g.draw(lower);
     // open mouth: a dark gap between the lips
     if (drop > 1.2) {
@@ -253,18 +206,6 @@ public final class VoiceSurface extends MelodicSurface {
         X.applyAsDouble(50), Y.applyAsDouble(168)));
     g.draw(new CubicCurve2D.Double(X.applyAsDouble(-40), Y.applyAsDouble(76), X.applyAsDouble(-42), Y.applyAsDouble(110), X.applyAsDouble(-50), Y.applyAsDouble(140),
         X.applyAsDouble(-96), Y.applyAsDouble(168)));
-    g.setStroke(hairline);
-    g.setColor(soft);
-    for (int i = 0; i < 5; i++) // light hatching under the jaw
-      g.draw(new Line2D.Double(X.applyAsDouble(-4 + i * 7), Y.applyAsDouble(104 + i * 1.5), X.applyAsDouble(4 + i * 7), Y.applyAsDouble(116 + i * 1.5)));
-    // ear
-    g.setColor(ink);
-    g.setStroke(fine);
-    Path2D ear = new Path2D.Double();
-    ear.moveTo(X.applyAsDouble(-16), Y.applyAsDouble(-6));
-    ear.curveTo(X.applyAsDouble(-34), Y.applyAsDouble(-16), X.applyAsDouble(-40), Y.applyAsDouble(20), X.applyAsDouble(-22), Y.applyAsDouble(34));
-    g.draw(ear);
-    g.draw(new QuadCurve2D.Double(X.applyAsDouble(-20), Y.applyAsDouble(2), X.applyAsDouble(-30), Y.applyAsDouble(10), X.applyAsDouble(-22), Y.applyAsDouble(22)));
     // brow, eye and lashes
     double by = -30 - 6 * lift * open;
     g.setStroke(new BasicStroke((float) (2.2 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -272,18 +213,9 @@ public final class VoiceSurface extends MelodicSurface {
     g.setStroke(fine);
     if (open > 0.3f) { // eyes softly closed while singing
       g.draw(new QuadCurve2D.Double(X.applyAsDouble(22), Y.applyAsDouble(-10), X.applyAsDouble(32), Y.applyAsDouble(-4), X.applyAsDouble(40), Y.applyAsDouble(-10)));
-      for (int i = 0; i < 3; i++)
-        g.draw(new Line2D.Double(X.applyAsDouble(26 + i * 5), Y.applyAsDouble(-6.5 + (i == 1 ? 0.8 : 0)), X.applyAsDouble(24 + i * 5), Y.applyAsDouble(-1)));
     } else {
-      g.draw(new QuadCurve2D.Double(X.applyAsDouble(22), Y.applyAsDouble(-9), X.applyAsDouble(32), Y.applyAsDouble(-16), X.applyAsDouble(40), Y.applyAsDouble(-10)));
-      g.draw(new QuadCurve2D.Double(X.applyAsDouble(24), Y.applyAsDouble(-7), X.applyAsDouble(32), Y.applyAsDouble(-3), X.applyAsDouble(39), Y.applyAsDouble(-8)));
-      g.fill(new Ellipse2D.Double(X.applyAsDouble(33), Y.applyAsDouble(-12), 5 * s, 6 * s));
-      g.draw(new Line2D.Double(X.applyAsDouble(39), Y.applyAsDouble(-11), X.applyAsDouble(43), Y.applyAsDouble(-14)));
+      g.fill(new Ellipse2D.Double(X.applyAsDouble(30), Y.applyAsDouble(-12), 6 * s, 7 * s));
     }
-    // nostril and a friendly blush
-    g.draw(new QuadCurve2D.Double(X.applyAsDouble(58), Y.applyAsDouble(26), X.applyAsDouble(56), Y.applyAsDouble(30), X.applyAsDouble(61), Y.applyAsDouble(30)));
-    g.setColor(new Color(232, 150, 140, 70));
-    g.fill(new Ellipse2D.Double(X.applyAsDouble(16), Y.applyAsDouble(14), 26 * s, 13 * s));
     // sound waves travel forward toward the ladder
     if (open > 0.05f) {
       double mx = X.applyAsDouble(64 + pout), my = Y.applyAsDouble(50 + drop / 2);
