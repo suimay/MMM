@@ -118,8 +118,8 @@ public final class MusicService {
     }
     Song song = access(draft.songId());
     if (!draft.author().equals(user)) throw new IOException("다른 참여자의 기록은 변경할 수 없습니다.");
-    if (!draft.date().equals(today()))
-      throw new IOException("날짜가 바뀌었습니다. 오늘 기록만 저장할 수 있습니다. 초안은 유지됩니다.");
+    if (draft.date().isAfter(today()))
+      throw new IOException("앞으로의 날짜에는 기록할 수 없어요. 초안은 유지됩니다.");
     if (song.shared() && draft.bpm() != song.bpm()) throw new IOException("공동곡은 공통 BPM을 사용합니다.");
     if (draft.empty()) throw new IOException("음 또는 명시적인 쉼을 먼저 입력하세요.");
     return repository.save(draft, draft.version());

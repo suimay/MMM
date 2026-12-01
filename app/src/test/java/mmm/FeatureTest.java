@@ -102,6 +102,29 @@ public final class FeatureTest {
         "metronome/count-in settings persist");
     check(
         Files.size(folder.resolve("mmm.properties.bak")) > 0, "previous valid file backup exists");
+    // The sung voice (보컬 뚜) is part of exported audio too, at the written pitch
+    Phrase too = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 120, 54, "", List.of(new NoteEvent(0, 1440, 69, 110)));
+    Path sungWav = folder.resolve("voice.wav");
+    WavExport.export(sungWav, List.of(new MidiEngine.Part(too, 0, 0, 100)), Model.BAR, 120);
+    byte[] sung = javax.sound.sampled.AudioSystem.getAudioInputStream(sungWav.toFile()).readAllBytes();
+    double sungEnergy = 0;
+    for (int i = 4 * 22050; i < 4 * 30870; i += 4) { double v = (short) ((sung[i] & 255) | (sung[i + 1] << 8)) / 32768.0; sungEnergy += v * v; }
+    check(sungEnergy > 1, "보컬 뚜 sounds in the exported WAV (" + Math.round(sungEnergy) + ")");
+    Phrase a4 = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 120, 73, "", List.of(new NoteEvent(0, 960, 69, 110)));
+    Path wav = folder.resolve("week.wav");
+    WavExport.export(wav, List.of(new MidiEngine.Part(a4, 0, 0, 100)), Model.BAR, 120);
+    javax.sound.sampled.AudioInputStream sound = javax.sound.sampled.AudioSystem.getAudioInputStream(wav.toFile());
+    byte[] pcm = sound.readAllBytes();
+    int frames = pcm.length / 4, from = 13230, lag = 0;
+    double best = -1;
+    for (int l = 40; l < 400; l++) {
+      double v = 0;
+      for (int i = from; i < from + 8000; i++)
+        v += (short) ((pcm[i * 4] & 255) | (pcm[i * 4 + 1] << 8)) * (double) (short) ((pcm[(i + l) * 4] & 255) | (pcm[(i + l) * 4 + 1] << 8));
+      if (v > best) { best = v; lag = l; }
+    }
+    check(Math.abs(frames / 44100.0 - 4.0) < 0.05, "WAV length is the bar plus a 2-second release");
+    check(Math.abs(44100.0 / lag - 440) < 8, "WAV sounds the written pitch (A4 = 440 Hz)");
     Path midi = folder.resolve("roundtrip.mid");
     MidiEngine.export(midi, List.of(new MidiEngine.Part(custom, 0, 0, 100)), 1920, 110);
     Sequence sequence = MidiSystem.getSequence(midi.toFile());
@@ -123,6 +146,29 @@ public final class FeatureTest {
             && ScorePanel.diatonic(64) == 2
             && ScorePanel.diatonic(72) == 7,
         "staff pitch mapping");
+    Phrase drumBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, Model.DRUMS, "", List.of(new NoteEvent(0, 480, 36, 90)));
+    Phrase bassBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 33, "", List.of(new NoteEvent(0, 480, 43, 90)));
+    check(ScorePanel.clef(drumBar) == ScorePanel.Clef.PERCUSSION && ScorePanel.position(drumBar, 36) == 3
+        && ScorePanel.position(drumBar, 42) > ScorePanel.position(drumBar, 38), "drums use a percussion staff, kick low and hi-hat high");
+    // Staff positions: 0 = middle C, 2 = bottom line, 10 = top line (each step is a line or space).
+    Phrase pianoBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 0, "", List.of(new NoteEvent(0, 480, 64, 90)));
+    check(ScorePanel.position(pianoBar, 64) == 2 && ScorePanel.position(pianoBar, 77) == 10 && ScorePanel.position(pianoBar, 60) == 0,
+        "treble clef: E4 bottom line, F5 top line, C4 first ledger below");
+    Phrase lowMarimba = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 12, "", List.of(new NoteEvent(0, 480, 43, 90), new NoteEvent(480, 480, 48, 90)));
+    check(ScorePanel.clef(lowMarimba) == ScorePanel.Clef.BASS && ScorePanel.position(lowMarimba, 43) == 2
+        && ScorePanel.position(lowMarimba, 57) == 10 && ScorePanel.position(lowMarimba, 60) == 12,
+        "bass clef at pitch: G2 bottom line, A3 top line, middle C first ledger above");
+    check(ScorePanel.clef(bassBar) == ScorePanel.Clef.BASS_GUITAR && ScorePanel.position(bassBar, 28) == 0
+        && ScorePanel.position(bassBar, 43) == 9, "bass guitar written an octave up: open E (E1) on the first ledger below the bass staff");
+    Phrase guitarBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 27, "", List.of(new NoteEvent(0, 480, 40, 90)));
+    check(ScorePanel.clef(guitarBar) == ScorePanel.Clef.GUITAR && ScorePanel.position(guitarBar, 40) == -5
+        && ScorePanel.position(guitarBar, 64) == 9, "guitar written an octave up: low E below three ledger lines, high E on the top space");
+    Phrase contrabassBar = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 90, 43, "", List.of(new NoteEvent(0, 480, 28, 90)));
+    check(ScorePanel.clef(contrabassBar) == ScorePanel.Clef.BASS_GUITAR && ScorePanel.position(contrabassBar, 28) == 0, "contrabass written an octave up: open E on the first ledger below the bass staff");
+    int[][] drumKey = {{36, 3}, {38, 7}, {41, 5}, {45, 8}, {48, 9}, {42, 11}, {51, 10}, {49, 12}};
+    boolean drumsStandard = true;
+    for (int[] k : drumKey) drumsStandard &= ScorePanel.position(drumBar, k[0]) == k[1];
+    check(drumsStandard, "drum key: kick F4, floor tom A4, snare C5, mid tom D5, high tom E5, ride F5, hi-hat G5, crash A5");
     check(ScorePanel.beatX(960) - ScorePanel.beatX(480) == 200, "staff uses same start ticks");
     ScorePanel score = new ScorePanel("검증", List.of(custom));
     score.setSize(score.getPreferredSize());

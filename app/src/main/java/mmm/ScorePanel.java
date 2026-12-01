@@ -31,12 +31,71 @@ public final class ScorePanel extends JPanel implements Printable {
         new Dimension((int) (960 * zoom), (int) (Math.max(260,phrases.stream().mapToInt(this::rowHeight).sum()) * zoom + 65)));
   }
 
+  enum Clef { TREBLE, BASS, PERCUSSION, GUITAR, BASS_GUITAR }
+
+  /** Drums get a percussion staff, bass and low parts a bass clef, everything else the treble clef. */
+  static Clef clef(Phrase phrase) {
+    if (phrase.instrument() == Model.DRUMS) return Clef.PERCUSSION;
+    // Guitar and bass guitar are written an octave above how they sound (standard practice).
+    if (MMM.guitarProgram(phrase.instrument())) return Clef.GUITAR;
+    // Bass guitar and contrabass are also written an octave above their sound.
+    if (phrase.instrument() == 33 || phrase.instrument() == 43) return Clef.BASS_GUITAR;
+    if (phrase.notes().isEmpty()) return Clef.TREBLE;
+    int[] pitches = phrase.notes().stream().mapToInt(NoteEvent::pitch).sorted().toArray();
+    return pitches[pitches.length / 2] < 55 ? Clef.BASS : Clef.TREBLE;
+  }
+
+  /** Steps above middle C as drawn on the treble staff (E4 = bottom line = 2). */
+  static int position(Phrase phrase, int pitch) {
+    return switch (clef(phrase)) {
+      case BASS -> diatonic(pitch) + 12; // G2 on the bottom line
+      case BASS_GUITAR -> diatonic(pitch + 12) + 12; // written an octave higher
+      case GUITAR -> diatonic(pitch + 12); // written an octave higher
+      case PERCUSSION -> drumPosition(pitch);
+      case TREBLE -> diatonic(pitch);
+    };
+  }
+
+  /** Common drum-set notation: kick low, snare in the middle, cymbals above the staff. */
+  static int drumPosition(int pitch) {
+    return switch (pitch) {
+      case 35, 36 -> 3;       // kick: bottom space
+      case 41, 43 -> 5;       // floor tom
+      case 45, 47 -> 8;       // mid tom
+      case 48, 50 -> 9;       // high tom
+      case 37, 38, 39, 40 -> 7; // snare
+      case 51, 53, 59 -> 10;  // ride
+      case 42, 44, 46 -> 11;  // hi-hat
+      case 49, 52, 55, 57 -> 12; // crash
+      default -> 7;
+    };
+  }
+
+  static boolean cymbal(int pitch) {
+    return switch (pitch) { case 42, 44, 46, 49, 51, 52, 53, 55, 57, 59 -> true; default -> false; };
+  }
+
+  static String drumName(int pitch) {
+    return switch (pitch) {
+      case 35, 36 -> "킥";
+      case 37, 38, 39, 40 -> "스네어";
+      case 41, 43 -> "플로어 탐";
+      case 45, 47 -> "미드 탐";
+      case 48, 50 -> "하이 탐";
+      case 42, 44 -> "하이햇";
+      case 46 -> "오픈 하이햇";
+      case 49, 52, 55, 57 -> "크래시";
+      case 51, 53, 59 -> "라이드";
+      default -> "타악기";
+    };
+  }
+
   private int staffTop(Phrase phrase) {
-    int highest=phrase.notes().stream().mapToInt(n->diatonic(n.pitch())).max().orElse(0);
+    int highest=phrase.notes().stream().mapToInt(n->position(phrase,n.pitch())).max().orElse(0);
     return Math.max(65,40+highest*6);
   }
   private int footerTop(Phrase phrase) {
-    int lowest=phrase.notes().stream().mapToInt(n->diatonic(n.pitch())).min().orElse(0),top=staffTop(phrase);
+    int lowest=phrase.notes().stream().mapToInt(n->position(phrase,n.pitch())).min().orElse(0),top=staffTop(phrase);
     return Math.max(top+125,top+60-lowest*6+32);
   }
   private int rowHeight(Phrase phrase){return Math.max(260,footerTop(phrase)+75);}
@@ -99,6 +158,8 @@ public final class ScorePanel extends JPanel implements Printable {
             + "  ·  "
             + phrase.author()
             + "  ·  "
+            + ArtAssets.instrumentName(phrase.instrument())
+            + "  ·  "
             + phrase.bpm()
             + " BPM",
         25,
@@ -107,9 +168,26 @@ public final class ScorePanel extends JPanel implements Printable {
     g.drawString(phrase.memo(), 25, 45);
     // Treble staff: E4 is bottom line; C4 is its first ledger line.
     for (int i = 0; i < 5; i++) g.drawLine(80, top + i * 12, 915, top + i * 12);
+    Clef kind = clef(phrase);
     Font clef = new Font("Apple Symbols", Font.PLAIN, 52);
     g.setFont(clef);
-    g.drawString(clef.canDisplayUpTo("𝄞") == -1 ? "𝄞" : "G", 18, top + 45);
+    if (kind == Clef.PERCUSSION) {
+      g.fillRect(30, top + 12, 5, 24);
+      g.fillRect(40, top + 12, 5, 24);
+    } else if (kind == Clef.BASS || kind == Clef.BASS_GUITAR) {
+      if (clef.canDisplayUpTo("𝄢") == -1) g.drawString("𝄢", 18, top + 40);
+      else {
+        g.setFont(new Font("Serif", Font.BOLD, 34));
+        g.drawString("F", 22, top + 32);
+        g.fillOval(44, top + 6, 5, 5);
+        g.fillOval(44, top + 18, 5, 5);
+      }
+    } else g.drawString(clef.canDisplayUpTo("𝄞") == -1 ? "𝄞" : "G", 18, top + 45);
+    if (kind == Clef.GUITAR || kind == Clef.BASS_GUITAR) {
+      // small 8 under the clef: sounds an octave lower than written
+      g.setFont(new Font("Serif", Font.BOLD, 13));
+      g.drawString("8", 30, top + (kind == Clef.GUITAR ? 66 : 58));
+    }
     g.setFont(new Font("Serif", Font.BOLD, 24));
     g.drawString("4", 55, top + 22);
     g.drawString("4", 55, top + 45);
@@ -123,7 +201,8 @@ public final class ScorePanel extends JPanel implements Printable {
     }
     boolean[] occupied = new boolean[16];
     for (NoteEvent note : phrase.notes()) {
-      int x = (int) beatX(note.start()), y = top + 60 - diatonic(note.pitch()) * 6;
+      boolean drum = kind == Clef.PERCUSSION, cross = drum && cymbal(note.pitch());
+      int x = (int) beatX(note.start()), y = top + 60 - position(phrase, note.pitch()) * 6;
       for (int j = note.start() / 120; j < (note.start() + note.duration()) / 120; j++)
         occupied[j] = true;
       g.setColor(Theme.INK);
@@ -132,7 +211,13 @@ public final class ScorePanel extends JPanel implements Printable {
       for (int ledger = top - 12; ledger >= y; ledger -= 12)
         g.drawLine(x - 10, ledger, x + 12, ledger);
       Symbol symbol = symbol(note.duration());
-      if (symbol == Symbol.COMPOSITE) {
+      if (cross) {
+        g.setStroke(new BasicStroke(2));
+        g.drawLine(x - 5, y - 5, x + 5, y + 5);
+        g.drawLine(x - 5, y + 5, x + 5, y - 5);
+        if (note.pitch() == 46) g.drawOval(x - 4, y - 18, 8, 8);
+        g.setStroke(new BasicStroke(1));
+      } else if (symbol == Symbol.COMPOSITE) {
         g.drawRect(x - 4, y - 3, 9, 6);
       } else if (symbol == Symbol.WHOLE || symbol == Symbol.HALF) {
         g.setColor(Color.WHITE);
@@ -145,7 +230,7 @@ public final class ScorePanel extends JPanel implements Printable {
       if (symbol == Symbol.SIXTEENTH) g.drawArc(x + 6, y - 23, 10, 18, 270, 180);
       if (note.articulation() == Articulation.STACCATO) g.fillOval(x + 1, y + 15, 4, 4);
       int pc = note.pitch() % 12;
-      if (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10) {
+      if (!drum && (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10)) {
         g.setFont(new Font("Serif", Font.PLAIN, 17));
         g.drawString("#", x - 20, y + 5);
       }
@@ -154,7 +239,7 @@ public final class ScorePanel extends JPanel implements Printable {
       g.drawLine(x, y + 8, end - 3, y + 8);
       g.setFont(new Font("SansSerif", Font.PLAIN, 10));
       g.drawString(
-          NoteCanvas.noteName(note.pitch()) + " · " + note.duration() / 480.0 + "박", x - 5, y - 35);
+          (drum ? drumName(note.pitch()) : NoteCanvas.noteName(note.pitch())) + " · " + note.duration() / 480.0 + "박", x - 5, y - 35);
     }
     for (RestEvent rest : phrase.rests()) {
       for (int j = rest.start() / Model.GRID; j < (rest.start() + rest.duration()) / Model.GRID; j++)

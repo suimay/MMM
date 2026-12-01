@@ -46,6 +46,12 @@ public final class StringInstrumentTest {
     guitar.setSize(1200,420);guitar.doLayout();
     // 1–0 = C D E F G A B Bb F# C#; '-' minor, '=' seventh, both minor seventh.
     int[] roots={0,2,4,5,7,9,11,10,6,1};
+    StringInstrument electric=new StringInstrument(false,p->{},p->{});electric.setElectric(true);
+    check(electric.electric(),"Electric guitar look can be switched on");
+    for(int column=0;column<10;column++){
+      int code=NUMBERS.charAt(column);
+      check(Arrays.equals(guitar.notesForKey(code),electric.notesForKey(code)),"Electric guitar uses the same verified chord voicing: "+(char)code);
+    }
     for(int column=0;column<10;column++) {
       int code=NUMBERS.charAt(column),r=roots[column];
       int[] major=guitar.notesForKey(code);

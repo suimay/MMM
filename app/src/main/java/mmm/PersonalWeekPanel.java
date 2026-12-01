@@ -37,7 +37,8 @@ public final class PersonalWeekPanel extends JPanel {
             Theme.button("새로고침", app::week),
             Theme.button("소리 일기장", () -> app.showJournal(records)),
             Theme.button("곡 관리", app::showManagement),
-            Theme.button("악보·출력", app::showScore)));
+            Theme.button("악보·출력", app::showScore),
+            SharedWeekPanel.small(Theme.button("지난 날 기록", () -> app.editPastDay(records)))));
     for (Component c : title.getComponents())
       if (c instanceof JComponent j) j.setAlignmentX(Component.LEFT_ALIGNMENT);
     add(title, BorderLayout.NORTH);
