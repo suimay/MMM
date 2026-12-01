@@ -437,7 +437,7 @@ public final class EditorPanel extends JPanel {
     }
     Runnable updateRange=()->{
       if(instrumentProgram()!=33 && !MMM.guitarProgram(instrumentProgram()) && instrumentProgram()!=Model.DRUMS)
-        keyboardRange.setText((instrumentProgram()==0?"":ArtAssets.instrumentName(instrumentProgram())+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+        keyboardRange.setText((instrumentProgram()==0?"":ArtAssets.instrumentName(instrumentProgram())+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동"+(SoundLibrary.isVoice(instrumentProgram())?" · Vocal: Chiaki":""));
       lower.setEnabled(piano.canShift(-1));higher.setEnabled(piano.canShift(1));
     };
     piano.addPropertyChangeListener("pitchRange",event->updateRange.run());updateRange.run();
@@ -709,7 +709,7 @@ public final class EditorPanel extends JPanel {
     else if(special)status.setText("A–K · W E T Y U = 한 음 · 숫자 1–0 = 코드 · - = 마이너 · = = 7th · 둘 다 = m7 (예: - + = + 6 = Am7)");
     else status.setText("건반을 클릭하거나 A–K · W E T Y U로 연주해 보세요.");
     if(mode.getSelectedIndex()==2)status.setText("첫 음을 누르면 4박 시계가 흘러요 · 누른 만큼 길게, 쉰 만큼 쉼표로 기록");
-    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==GayageumSurface.PROGRAM?"가야금 · 산조 조율 12줄 (음원에 가야금이 없어 고토 소리)":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동");
+    keyboardRange.setText(program==33?"베이스 · 4줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":MMM.guitarProgram(program)?ArtAssets.instrumentName(program)+" · 6줄 · 1 C 2 D 3 E 4 F 5 G 6 A 7 B 8 Bb 9 F# 0 C#":program==Model.DRUMS?"킥 · 스네어 · 하이햇 · 탐 · 심벌":program==GayageumSurface.PROGRAM?"가야금 · 산조 조율 12줄 (음원에 가야금이 없어 고토 소리)":melodic.containsKey(program)?ArtAssets.instrumentName(program)+" · 실제 악기 녹음 음원":(program==0?"":ArtAssets.instrumentName(program)+" · ")+piano.rangeLabel()+" · A–K / W E T Y U · ← → 음역 이동"+(SoundLibrary.isVoice(instrumentProgram())?" · Vocal: Chiaki":""));
     select(canvas.selected);
     revalidate();repaint();
   }

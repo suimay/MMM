@@ -30,6 +30,10 @@ public final class ArtAssets {
       case 46 -> "하프";
       case 43 -> "콘트라베이스";
       case 107 -> "가야금";
+      case 52 -> "보컬 아";
+      case 53 -> "보컬 우";
+      case 54 -> "보컬 뚜";
+      case 55 -> "보컬 두";
       case 73 -> "플루트";
       case 56 -> "트럼펫";
       case 81 -> "신스";
@@ -162,6 +166,20 @@ public final class ArtAssets {
       g.drawArc(70, 110, 12, 36, 90, 180);
       g.drawArc(110, 110, 12, 36, 270, 180);
       g.drawLine(96, 176, 96, 190);
+    } else if (SoundLibrary.isVoice(program)) {
+      // voice: a studio microphone with a grille, on a short stand
+      g.setColor(new Color(70, 72, 80));
+      g.fillRoundRect(80, 120, 32, 40, 10, 10);
+      g.fillRect(92, 156, 8, 22);
+      g.fillRoundRect(64, 174, 64, 10, 8, 8);
+      g.setPaint(new GradientPaint(60, 20, new Color(214, 216, 224), 132, 120, new Color(122, 126, 138)));
+      g.fillRoundRect(60, 18, 72, 108, 70, 70);
+      g.setColor(new Color(92, 96, 106));
+      g.setStroke(new BasicStroke(2));
+      for (int y = 34; y < 116; y += 10) g.drawLine(66, y, 126, y);
+      for (int x = 72; x < 126; x += 10) g.drawLine(x, 24, x, 120);
+      g.setColor(Theme.ACCENT_DEEP);
+      g.fillRoundRect(58, 82, 76, 10, 6, 6);
     } else if (program == 107) {
       // gayageum: long body on a slant, strings, a diagonal row of bridges and the cords at the tail
       g.rotate(-.42, 96, 96);
@@ -253,7 +271,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 107})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 107, 52, 53, 54, 55})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))

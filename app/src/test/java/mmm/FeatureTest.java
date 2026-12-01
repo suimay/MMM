@@ -102,6 +102,14 @@ public final class FeatureTest {
         "metronome/count-in settings persist");
     check(
         Files.size(folder.resolve("mmm.properties.bak")) > 0, "previous valid file backup exists");
+    // The sung voice (보컬 뚜) is part of exported audio too, at the written pitch
+    Phrase too = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 120, 54, "", List.of(new NoteEvent(0, 1440, 69, 110)));
+    Path sungWav = folder.resolve("voice.wav");
+    WavExport.export(sungWav, List.of(new MidiEngine.Part(too, 0, 0, 100)), Model.BAR, 120);
+    byte[] sung = javax.sound.sampled.AudioSystem.getAudioInputStream(sungWav.toFile()).readAllBytes();
+    double sungEnergy = 0;
+    for (int i = 4 * 22050; i < 4 * 30870; i += 4) { double v = (short) ((sung[i] & 255) | (sung[i + 1] << 8)) / 32768.0; sungEnergy += v * v; }
+    check(sungEnergy > 1, "보컬 뚜 sounds in the exported WAV (" + Math.round(sungEnergy) + ")");
     Phrase a4 = new Phrase("s", "u", LocalDate.of(2026, 11, 30), 0, 120, 73, "", List.of(new NoteEvent(0, 960, 69, 110)));
     Path wav = folder.resolve("week.wav");
     WavExport.export(wav, List.of(new MidiEngine.Part(a4, 0, 0, 100)), Model.BAR, 120);
