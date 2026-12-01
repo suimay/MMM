@@ -35,7 +35,7 @@ public final class ScorePanel extends JPanel implements Printable {
 
   /** Drums get a percussion staff, bass and low parts a bass clef, everything else the treble clef. */
   static Clef clef(Phrase phrase) {
-    if (phrase.instrument() == Model.DRUMS || phrase.instrument() == Kkwaenggwari.PROGRAM) return Clef.PERCUSSION;
+    if (phrase.instrument() == Model.DRUMS) return Clef.PERCUSSION;
     // Guitar and bass guitar are written an octave above how they sound (standard practice).
     if (MMM.guitarProgram(phrase.instrument())) return Clef.GUITAR;
     // Bass guitar and contrabass are also written an octave above their sound.
@@ -51,7 +51,7 @@ public final class ScorePanel extends JPanel implements Printable {
       case BASS -> diatonic(pitch) + 12; // G2 on the bottom line
       case BASS_GUITAR -> diatonic(pitch + 12) + 12; // written an octave higher
       case GUITAR -> diatonic(pitch + 12); // written an octave higher
-      case PERCUSSION -> phrase.instrument() == Kkwaenggwari.PROGRAM ? 6 : drumPosition(pitch); // kkwaenggwari: one line
+      case PERCUSSION -> drumPosition(pitch);
       case TREBLE -> diatonic(pitch);
     };
   }
@@ -201,8 +201,7 @@ public final class ScorePanel extends JPanel implements Printable {
     }
     boolean[] occupied = new boolean[16];
     for (NoteEvent note : phrase.notes()) {
-      boolean drum = kind == Clef.PERCUSSION, gong = phrase.instrument() == Kkwaenggwari.PROGRAM,
-          cross = drum && !gong && cymbal(note.pitch());
+      boolean drum = kind == Clef.PERCUSSION, cross = drum && cymbal(note.pitch());
       int x = (int) beatX(note.start()), y = top + 60 - position(phrase, note.pitch()) * 6;
       for (int j = note.start() / 120; j < (note.start() + note.duration()) / 120; j++)
         occupied[j] = true;
@@ -240,7 +239,7 @@ public final class ScorePanel extends JPanel implements Printable {
       g.drawLine(x, y + 8, end - 3, y + 8);
       g.setFont(new Font("SansSerif", Font.PLAIN, 10));
       g.drawString(
-          (gong ? Kkwaenggwari.strokeName(note.pitch()) : drum ? drumName(note.pitch()) : NoteCanvas.noteName(note.pitch())) + " · " + note.duration() / 480.0 + "박", x - 5, y - 35);
+          (drum ? drumName(note.pitch()) : NoteCanvas.noteName(note.pitch())) + " · " + note.duration() / 480.0 + "박", x - 5, y - 35);
     }
     for (RestEvent rest : phrase.rests()) {
       for (int j = rest.start() / Model.GRID; j < (rest.start() + rest.duration()) / Model.GRID; j++)

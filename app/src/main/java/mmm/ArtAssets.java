@@ -29,7 +29,6 @@ public final class ArtAssets {
       case 40 -> "바이올린";
       case 46 -> "하프";
       case 43 -> "콘트라베이스";
-      case 113 -> "꽹과리";
       case 107 -> "가야금";
       case 73 -> "플루트";
       case 56 -> "트럼펫";
@@ -178,19 +177,6 @@ public final class ArtAssets {
       g.setColor(new Color(120, 66, 34));
       g.setStroke(new BasicStroke(3));
       for (int i = 0; i < 3; i++) g.drawLine(180, 80 + i * 14, 192, 96 + i * 14);
-    } else if (program == 113) {
-      // kkwaenggwari: small brass gong on a red cord with a stick
-      g.setColor(new Color(176, 40, 36));
-      g.setStroke(new BasicStroke(5));
-      g.drawArc(60, 14, 70, 60, 20, 140);
-      g.setColor(new Color(204, 146, 74));
-      g.fillOval(38, 40, 116, 116);
-      g.setColor(new Color(120, 72, 30));
-      g.setStroke(new BasicStroke(6));
-      g.drawOval(38, 40, 116, 116);
-      g.setColor(Theme.INK);
-      g.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-      g.drawLine(120, 128, 176, 182);
     } else if (program == 48 || program == 40) {
       // violin: body, waist, neck, scroll, f-holes and bow
       g.setColor(new Color(176, 104, 58));
@@ -267,7 +253,7 @@ public final class ArtAssets {
   public static void main(String[] args) throws Exception {
     Path directory = Path.of(args[0]);
     Files.createDirectories(directory);
-    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 113, 107})
+    for (int p : new int[] {0, 12, 24, 27, 10, 33, Model.DRUMS, 4, 40, 48, 73, 56, 81, 46, 43, 107})
       ImageIO.write(
           drawInstrument(p), "png", directory.resolve("instrument-" + p + ".png").toFile());
     for (String user : java.util.List.of("demo", "star", "moon"))
