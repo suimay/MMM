@@ -73,7 +73,7 @@ public final class InstrumentGuiTest {
       check(new LocalRepository(root).phrases(song.id()).get(0).equals(saved),"Reopening local data restores drum sound and notes");
       edt(()->{
         open(12,saved.version());check(app.editor.snapshot().instrument()==12&&!app.editor.dirty,"Opening legacy marimba does not silently convert the record");
-        @SuppressWarnings("unchecked") JComboBox<String> choice=(JComboBox<String>)field(app.editor,"instrument");choice.setSelectedIndex(1);
+        @SuppressWarnings("unchecked") JComboBox<String> choice=(JComboBox<String>)field(app.editor,"instrument");MMM.selectInstrument(choice,33);
         check(app.editor.bass.isShowing() && app.editor.instrumentProgram()==33,"Changing instrument switches the performance surface immediately");
         app.editor.undo();check(app.editor.instrumentProgram()==12&&app.editor.piano.isShowing(),"Undo restores legacy sound and its view");
         app.editor.dispose();app.midi.close();app.dispose();

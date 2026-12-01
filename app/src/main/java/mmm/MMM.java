@@ -14,9 +14,9 @@ import javax.swing.event.*;
 import mmm.Model.*;
 
 public final class MMM extends JFrame {
-  // The first four have their own playing surfaces; the melodic ones after them play on the piano keys.
-  public static final String[] INSTRUMENT_NAMES = {"피아노", "베이스", "기타", "드럼", "일렉 기타", "일렉 피아노", "마림바", "바이올린", "플루트", "트럼펫", "신스", "하프", "콘트라베이스", "가야금"};
-  public static final int[] PROGRAMS = {0, 33, 24, Model.DRUMS, 27, 4, 12, 40, 73, 56, 81, 46, 43, GayageumSurface.PROGRAM};
+  // Grouped by family: keys, guitars and basses, strings, winds, drums, Korean, voice.
+  public static final String[] INSTRUMENT_NAMES = {"피아노", "일렉 피아노", "신스", "마림바", "기타", "일렉 기타", "베이스", "바이올린", "콘트라베이스", "하프", "플루트", "트럼펫", "드럼", "가야금", "보컬 아", "보컬 우", "보컬 뚜", "보컬 두"};
+  public static final int[] PROGRAMS = {0, 4, 81, 12, 24, 27, 33, 40, 43, 46, 73, 56, Model.DRUMS, GayageumSurface.PROGRAM, 52, 53, 54, 55};
 
   /** Acoustic (24) and electric (27) guitar share the fretboard surface and chord keys. */
   public static boolean guitarProgram(int program) { return program == 24 || program == 27; }
