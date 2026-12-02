@@ -231,7 +231,7 @@ public final class HelpPanel extends JPanel {
     weekPicture.setPreferredSize(new Dimension(680, 215)); card.add(weekPicture);
     card.add(body("‘하루 저장’ → 저장 내용 확인 → 주간 기록에서 다시 듣기. 메모는 선택 사항이고 공백을 포함해 20자까지 남길 수 있어요.", 2), BorderLayout.SOUTH);
     JPanel dates = new JPanel(new GridLayout(1, 3, 12, 0));
-    dates.add(info("지난날 · 감상", "지난 날짜의 소리와 메모는 읽기 전용으로 다시 만나요."));
+    dates.add(info("지난날 · 감상과 편집", "지난 소리를 다시 듣고, ‘지난 날 기록’에서 최근 2주의 내 기록을 만들거나 고칠 수 있어요."));
     dates.add(info("오늘 · 편집", "오늘의 기록은 새로 만들거나 고칠 수 있어요. 저장 전에는 내용을 확인해요."));
     dates.add(info("다음날 · 기다림", "미래 날짜에는 아직 기록하지 않아요. 하루 한 마디씩 차곡차곡 쌓아가요."));
     return stack(card, dates,
@@ -270,7 +270,7 @@ public final class HelpPanel extends JPanel {
     shortcuts.add(keys);
     JPanel answers = stack(
         disclosure("소리가 나지 않아요", "기기 음량과 앱 설정의 음량을 확인해주세요. 메모·BPM 입력칸에 커서가 있으면 키가 글자로 들어가니, 빈 곳을 한 번 누른 뒤 연주해보세요. 피아노 음역이 너무 낮으면 건반을 누르고 Home으로 기본 음역에 돌아와요. 화면 아래에 소리 장치를 열 수 없다는 안내가 있으면 다른 오디오 앱을 닫고 다시 실행해보세요."),
-        disclosure("어제 기록을 고칠 수 있나요?", "편집은 오늘 기록만 할 수 있어요. 지난날과 ‘저장본 감상’은 읽기 전용이에요. 날짜가 바뀐 뒤 이전 날짜의 초안은 저장되지 않으며 내용은 유지됩니다."),
+        disclosure("어제 기록을 고칠 수 있나요?", "곡의 주간 화면에서 ‘지난 날 기록’을 누르고 날짜를 고르세요. 최근 2주의 내 기록을 만들거나 고칠 수 있어요. 원격으로 저장하려면 이 기능이 적용된 공유 서버에 연결하세요."),
         disclosure("저장은 어디에 되나요?", app.service.remote() ? "현재 원격 모드이므로 계정과 곡의 기록은 연결된 서버에 저장됩니다. 다른 기기도 같은 서버 주소로 연결해야 같은 기록을 볼 수 있어요." : "현재 로컬 모드이므로 기록은 이 기기에 저장됩니다. 개발 미리보기·시연 모드·일반 모드는 저장 공간이 나뉘어 있어요. 원격 모드는 서버에 기록합니다."),
         disclosure("감정으로 고른 화음은 내 감정인가요?", "감정 태그는 화음의 분위기를 찾는 참고 표현이에요. 내 감정을 자동으로 진단하지 않으며, 사람과 음색·음역·연주 방식에 따라 다르게 들릴 수 있어요."));
     JTabbedPane details = new JTabbedPane();

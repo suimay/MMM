@@ -41,7 +41,9 @@ Java 21을 권장합니다. Java 21로 빌드·전체 검사했고, 패키지 �
 
 서버 설정과 API는 [원격 개발·실행 안내](REMOTE.md), 편집 조작은 [앱 사용법](app/README.md)을 확인하세요.
 
-접속용 배포 파일은 Windows의 **`MMM-client-Windows.zip`**, 맥의 **`MMM-client-macOS.zip`**을 사용합니다. 맥은 기존 **`connect.command`**, Windows는 **`join-server.cmd`**로 같은 서버에 연결합니다. 서버를 다시 열 필요는 없습니다. 최신 소스를 빌드한 뒤 `python3 app/package_client.py --platform all`로 두 묶음을 만들 수 있습니다. [맥 실행과 배포 안내](app/docs/MAC-CLIENT.md)를 참고하세요.
+접속용 앱은 [GitHub Releases](https://github.com/suimay/MMM/releases)에서 받을 수 있습니다. Windows는 **`MMM-client-Windows.zip`**, 맥은 **`MMM-client-macOS.zip`**을 내려받고 압축을 풉니다. Windows는 **`join-server.cmd`**, 맥은 **`connect.command`**를 실행해 호스트가 알려준 주소로 접속합니다.
+
+지난 날짜의 원격 기록을 저장하려면 호스트도 최신 서버를 실행해야 합니다. Windows에서 서버를 여는 사람은 **`MMM-2.6.0-Windows.zip`**을 사용합니다. 최신 소스에서 접속용 ZIP을 직접 만드는 방법은 [맥 실행과 배포 안내](app/docs/MAC-CLIENT.md)를 참고하세요.
 
 ## 빌드와 검증
 
@@ -94,7 +96,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-m2.ps1 -GuiTests
 
 - shared: 음악 모델·HTTP 계약·JSON·비밀번호 처리의 공통 소스.
 - app: Swing UI, 로컬/원격 저장 어댑터, 악기·재생·감정 화음 탐색.
-- server: 권한·버전·오늘 날짜 검사와 PostgreSQL 트랜잭션.
+- server: 권한·버전·미래 날짜 검사와 PostgreSQL 트랜잭션.
 - devserver: 로컬 개발용 PostgreSQL 실행기.
 
 Java 21에서 mvn verify 한 번으로 클라이언트 회귀 검사와 서버 API/DB 검사를 실행합니다. 실제 데스크톱의 원격 Swing 검사는 -Dmmm.gui.tests=true, 전체 클라이언트 화면 검사는 app/test-gui.sh를 사용합니다. GitHub Actions도 mvn verify를 실행합니다. Mac 패키지는 app/package-mac.sh로 일반 모드 2.6.0을 만들며 시연은 app/demo.command로 별도 실행합니다.
